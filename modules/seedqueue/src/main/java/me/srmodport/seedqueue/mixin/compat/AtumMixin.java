@@ -1,10 +1,10 @@
 package me.srmodport.seedqueue.mixin.compat;
 
 import me.srmodport.atum.Atum;
+import me.srmodport.seedqueue.HermesCompat;
 import me.srmodport.seedqueue.SeedQueue;
 import me.srmodport.seedqueue.SeedQueueEntry;
 import me.srmodport.seedqueue.gui.SeedQueueWallScreen;
-import me.srmodport.stateoutput.StateOutputHelper;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,8 +32,8 @@ public abstract class AtumMixin {
                     return;
                 }
             }
-            StateOutputHelper.outputState("wall");
             client.gui.setScreen(new SeedQueueWallScreen());
+            HermesCompat.notifyWallOpened();
             resetStandardSettings();
             SeedQueue.ping();
             ci.cancel();

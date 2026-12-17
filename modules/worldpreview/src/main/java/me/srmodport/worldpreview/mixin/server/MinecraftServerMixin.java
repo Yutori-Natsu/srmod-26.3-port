@@ -5,6 +5,7 @@ import me.srmodport.worldpreview.WorldPreviewProperties;
 import me.srmodport.worldpreview.WorldPreviewServer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.WorldData;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,6 +23,12 @@ public abstract class MinecraftServerMixin implements WorldPreviewServer {
 
     @Shadow
     public abstract boolean isRunning();
+
+    @Shadow
+    public abstract WorldData getWorldData();
+
+    @Unique
+    private boolean worldpreview$isNewWorld;
 
     @Unique
     @Nullable
@@ -65,9 +72,16 @@ public abstract class MinecraftServerMixin implements WorldPreviewServer {
         return props != null && props.isKilled();
     }
 
+    @Inject(method = "createLevels", at = @At("HEAD"))
+    private void worldpreview$detectNewWorld(CallbackInfo ci) {
+        // Match 1.16.1 WorldPreview (START_ON_OLD_WORLDS = false): only trigger preview on new worlds,
+        // never when re-opening an already-initialized saved world.
+        this.worldpreview$isNewWorld = !this.getWorldData().overworldData().isInitialized();
+    }
+
     @Inject(method = "prepareLevels", at = @At("HEAD"))
     private void worldpreview$onPrepareLevelsHead(CallbackInfo ci) {
-        if (!this.isRunning()) {
+        if (!this.isRunning() || !this.worldpreview$isNewWorld) {
             return;
         }
         WorldPreview.configure(this.overworld());
@@ -85,21 +99,34 @@ public abstract class MinecraftServerMixin implements WorldPreviewServer {
     private void worldpreview$abortPrepareLevelsIfKilled(CallbackInfo ci) {
         if (this.worldpreview$isKilled() || !this.isRunning()) {
             ci.cancel();
+            return;
+        }
+        WorldPreviewProperties props = this.worldpreview$properties;
+        if (props != null && this.worldpreview$precomputedSpawnPos == null) {
+            ServerLevel overworld = this.overworld();
+            Vec3 exactSpawn = WorldPreview.tryPrecomputePlayerSpawnEarly(overworld, props);
+            if (exactSpawn != null) {
+                this.worldpreview$precomputedSpawnPos = exactSpawn;
+                props.setExactSpawnPos(exactSpawn);
+                WorldPreview.flushGeneratedChunks(overworld, props, 1);
+            }
         }
     }
 
     @Inject(method = "prepareLevels", at = @At("TAIL"))
     private void worldpreview$onPrepareLevelsTail(CallbackInfo ci) {
-        if (!this.isRunning() || this.worldpreview$isKilled()) {
+        if (!this.isRunning() || !this.worldpreview$isNewWorld || this.worldpreview$isKilled()) {
             return;
         }
         WorldPreviewProperties props = this.worldpreview$properties;
         if (props != null) {
             ServerLevel overworld = this.overworld();
-            Vec3 exactSpawn = WorldPreview.precomputePlayerSpawn(overworld, props);
-            if (exactSpawn != null) {
-                this.worldpreview$precomputedSpawnPos = exactSpawn;
-                props.setExactSpawnPos(exactSpawn);
+            if (this.worldpreview$precomputedSpawnPos == null) {
+                Vec3 exactSpawn = WorldPreview.precomputePlayerSpawn(overworld, props);
+                if (exactSpawn != null) {
+                    this.worldpreview$precomputedSpawnPos = exactSpawn;
+                    props.setExactSpawnPos(exactSpawn);
+                }
             }
             WorldPreview.flushGeneratedChunks(overworld, props, 3);
             props.markGenerationFinished();

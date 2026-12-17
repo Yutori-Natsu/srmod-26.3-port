@@ -5,7 +5,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import me.srmodport.stateoutput.StateOutputHelper;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -77,6 +76,7 @@ public final class WorldPreview implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        WorldPreviewHermesCompat.init();
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("worldpreview", "worldpreview"));
         resetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.world_preview.reset",
@@ -239,6 +239,33 @@ public final class WorldPreview implements ClientModInitializer {
     }
 
     /**
+     * Checks whether the 3x3 chunks around world spawn have all reached {@code ChunkStatus.FULL},
+     * and if so immediately runs {@link #precomputePlayerSpawn} so singleplayer previews lock onto
+     * the exact player spawn coordinate as early as ~4-8% (matching 1.16.1 WorldPreview) with zero
+     * extra chunk generation.
+     */
+    @Nullable
+    public static Vec3 tryPrecomputePlayerSpawnEarly(ServerLevel overworld, WorldPreviewProperties props) {
+        if (overworld == null || props == null || props.isKilled()) {
+            return null;
+        }
+        MinecraftServer server = overworld.getServer();
+        if (!server.isRunning()) {
+            return null;
+        }
+        BlockPos worldSpawn = server.getWorldData().overworldData().getRespawnData().pos();
+        ChunkPos center = ChunkPos.containing(worldSpawn);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (overworld.getChunkSource().getChunk(center.x() + dx, center.z() + dz, ChunkStatus.FULL, false) == null) {
+                    return null;
+                }
+            }
+        }
+        return precomputePlayerSpawn(overworld, props);
+    }
+
+    /**
      * Precomputes the exact initial player spawn position using vanilla's {@link PlayerSpawnFinder#findSpawn}
      * once the initial spawn chunks are loaded at the end of {@code prepareLevels()}.
      * Because the default {@code RESPAWN_RADIUS} (10 blocks) always lies within the 3x3 chunks already
@@ -314,7 +341,7 @@ public final class WorldPreview implements ClientModInitializer {
         WorldPreviewProperties prev = activePreview;
         activePreview = null;
         adoptedPreview = false;
-        StateOutputHelper.setPreviewingOverride(false);
+        WorldPreviewHermesCompat.notifyPreviewStateChanged(false);
         if (prev != null) {
             prev.close();
         }

@@ -608,6 +608,12 @@ public final class WorldPreviewProperties {
         if (this.closed || this.killed || this.renderTarget == null || !this.snappedToSurface) {
             return false;
         }
+        // Wait until exact PlayerSpawnFinder spawn is computed & applied (unless generation finished
+        // without precomputation, e.g. custom RESPAWN_RADIUS > 16) so the preview never flashes at
+        // an offset world-spawn position before jumping to the real player spawn.
+        if ((this.exactSpawnPos == null || !this.exactSpawnApplied) && !this.generationFinished) {
+            return false;
+        }
         if (!this.frontChunkReceived && !this.generationFinished && this.chunksReceived < 16) {
             return false;
         }

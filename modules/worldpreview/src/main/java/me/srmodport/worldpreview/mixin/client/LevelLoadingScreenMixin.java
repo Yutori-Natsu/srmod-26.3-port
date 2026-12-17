@@ -2,30 +2,141 @@ package me.srmodport.worldpreview.mixin.client;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import me.srmodport.stateoutput.StateOutputHelper;
 import me.srmodport.worldpreview.WorldPreview;
+import me.srmodport.worldpreview.WorldPreviewHermesCompat;
 import me.srmodport.worldpreview.WorldPreviewProperties;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.multiplayer.LevelLoadTracker;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.progress.ChunkLoadStatusView;
+import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Matches 1.16.1 official WorldPreview's LevelLoadingScreen behavior:
+ * - Renders the live 3D offscreen preview with the Pause Menu overlay ({@code showMenu = true}
+ *   by default, toggleable via Back to Game or F3+ESC / ESC) and bottom-left chunkmap + percentage.
+ * - Never triggers during Nether/End portal dimension transitions ({@code reason != OTHER}).
+ */
 @Mixin(LevelLoadingScreen.class)
 public abstract class LevelLoadingScreenMixin extends Screen {
+
+    @Shadow
+    private LevelLoadTracker loadTracker;
+
+    @Shadow
+    private LevelLoadingScreen.Reason reason;
+
+    @Unique
+    private final List<Button> worldpreview$menuButtons = new ArrayList<>();
+
+    @Unique
+    private boolean worldpreview$showMenu = true;
 
     protected LevelLoadingScreenMixin(Component title) {
         super(title);
     }
 
+    @Unique
+    private boolean worldpreview$isPreviewActive() {
+        return this.reason == LevelLoadingScreen.Reason.OTHER
+                && WorldPreview.enabled
+                && WorldPreview.inPreview();
+    }
+
+    @Unique
+    private void worldpreview$updateMenuVisibility(boolean visible) {
+        for (Button button : this.worldpreview$menuButtons) {
+            button.visible = visible;
+            button.active = visible;
+        }
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        this.worldpreview$menuButtons.clear();
+
+        int centerX = this.width / 2;
+        int topY = this.height / 4 + 24 - 16;
+
+        Button backToGame = this.addRenderableWidget(
+                Button.builder(Component.translatable("menu.returnToGame"), btn -> {
+                    this.worldpreview$showMenu = false;
+                    this.worldpreview$updateMenuVisibility(false);
+                }).bounds(centerX - 102, topY, 204, 20).build()
+        );
+        Button advancements = this.addRenderableWidget(
+                Button.builder(Component.translatable("gui.advancements"), btn -> {})
+                        .bounds(centerX - 102, topY + 24, 98, 20).build()
+        );
+        Button stats = this.addRenderableWidget(
+                Button.builder(Component.translatable("gui.stats"), btn -> {})
+                        .bounds(centerX + 4, topY + 24, 98, 20).build()
+        );
+        Button options = this.addRenderableWidget(
+                Button.builder(Component.translatable("menu.options"), btn -> {})
+                        .bounds(centerX - 102, topY + 72, 98, 20).build()
+        );
+        Button shareToLan = this.addRenderableWidget(
+                Button.builder(Component.translatable("menu.shareToLan"), btn -> {})
+                        .bounds(centerX + 4, topY + 72, 98, 20).build()
+        );
+        Button saveAndQuit = this.addRenderableWidget(
+                Button.builder(Component.translatable("menu.returnToMenu"), btn -> {
+                    WorldPreviewProperties preview = WorldPreview.activePreview;
+                    if (preview != null) {
+                        preview.kill();
+                    }
+                }).bounds(centerX - 102, topY + 96, 204, 20).build()
+        );
+
+        this.worldpreview$menuButtons.add(backToGame);
+        this.worldpreview$menuButtons.add(advancements);
+        this.worldpreview$menuButtons.add(stats);
+        this.worldpreview$menuButtons.add(options);
+        this.worldpreview$menuButtons.add(shareToLan);
+        this.worldpreview$menuButtons.add(saveAndQuit);
+        this.worldpreview$updateMenuVisibility(this.worldpreview$isPreviewActive() && this.worldpreview$showMenu);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (super.keyPressed(event)) {
+            return true;
+        }
+        if (this.worldpreview$isPreviewActive() && event.key() == InputConstants.KEY_ESCAPE) {
+            if (this.worldpreview$showMenu) {
+                if (InputConstants.isKeyDown(InputConstants.KEY_F3)) {
+                    this.worldpreview$showMenu = false;
+                    this.worldpreview$updateMenuVisibility(false);
+                }
+            } else {
+                this.worldpreview$showMenu = true;
+                this.worldpreview$updateMenuVisibility(true);
+            }
+            return true;
+        }
+        return false;
+    }
+
     @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
     private void worldpreview$blitOffscreenPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
-        if (!WorldPreview.enabled) {
+        if (this.reason != LevelLoadingScreen.Reason.OTHER || !WorldPreview.enabled) {
             return;
         }
         WorldPreviewProperties preview = WorldPreview.activePreview;
@@ -41,15 +152,24 @@ public abstract class LevelLoadingScreenMixin extends Screen {
             return;
         }
 
-        StateOutputHelper.setPreviewingOverride(true);
+        WorldPreviewHermesCompat.notifyPreviewStateChanged(true);
         WorldPreview.blitPreview(graphics, colorView, 0, 0, this.width, this.height);
+        if (this.worldpreview$showMenu) {
+            graphics.fill(0, 0, this.width, this.height, 0x66101010);
+            graphics.centeredText(this.font, Component.translatable("menu.game"), this.width / 2, 40, 0xFFFFFFFF);
+        }
         ci.cancel();
     }
 
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void worldpreview$syncMenuButtonsBeforeRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+        boolean show = this.worldpreview$isPreviewActive() && this.worldpreview$showMenu;
+        this.worldpreview$updateMenuVisibility(show);
+    }
+
     /**
-     * Suppresses the empty solid-black chunkmap square when entering an already-generated
-     * SeedQueue world (whose fresh LevelLoadTracker has no populated chunk status), as well
-     * as when the user cycles chunkMapPos to hidden (3).
+     * Suppresses vanilla's centered chunkmap when WorldPreview is active so we can render it
+     * in the 1.16.1 corner position (bottom-left by default) without colliding with the Pause Menu.
      */
     @WrapWithCondition(
             method = "extractRenderState",
@@ -58,7 +178,7 @@ public abstract class LevelLoadingScreenMixin extends Screen {
                     target = "Lnet/minecraft/client/gui/screens/LevelLoadingScreen;extractChunksForRendering(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIIILnet/minecraft/server/level/progress/ChunkLoadStatusView;)V"
             )
     )
-    private boolean worldpreview$shouldRenderChunkMap(
+    private boolean worldpreview$suppressCenteredChunkMap(
             GuiGraphicsExtractor graphics,
             int centerX,
             int centerY,
@@ -66,11 +186,83 @@ public abstract class LevelLoadingScreenMixin extends Screen {
             int chunkSpacing,
             ChunkLoadStatusView statusView
     ) {
-        if (WorldPreview.enabled && WorldPreview.inPreview()) {
-            if (WorldPreview.isAdoptedPreview() || WorldPreview.chunkMapPos == 3) {
-                return false;
+        return !this.worldpreview$isPreviewActive();
+    }
+
+    @WrapWithCondition(
+            method = "extractRenderState",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;centeredText(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V"
+            )
+    )
+    private boolean worldpreview$suppressCenteredLoadingText(
+            GuiGraphicsExtractor graphics,
+            net.minecraft.client.gui.Font font,
+            Component text,
+            int x,
+            int y,
+            int color
+    ) {
+        return !this.worldpreview$isPreviewActive();
+    }
+
+    @WrapWithCondition(
+            method = "extractRenderState",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/screens/LevelLoadingScreen;drawProgressBar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIIIF)V"
+            )
+    )
+    private boolean worldpreview$suppressCenteredProgressBar(
+            LevelLoadingScreen screen,
+            GuiGraphicsExtractor graphics,
+            int left,
+            int top,
+            int width,
+            int height,
+            float progress
+    ) {
+        return !this.worldpreview$isPreviewActive();
+    }
+
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void worldpreview$renderCornerChunkMapAndProgress(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+        if (!this.worldpreview$isPreviewActive()) {
+            return;
+        }
+        if (WorldPreview.isAdoptedPreview() || WorldPreview.chunkMapPos == 3) {
+            return;
+        }
+        ChunkLoadStatusView statusView = this.loadTracker != null ? this.loadTracker.statusView() : null;
+        if (statusView == null) {
+            return;
+        }
+        int cx;
+        int cy;
+        switch (WorldPreview.chunkMapPos) {
+            case 1 -> {
+                cx = this.width - 45;
+                cy = this.height - 45;
+            }
+            case 2 -> {
+                cx = 45;
+                cy = 55;
+            }
+            default -> {
+                cx = 45;
+                cy = this.height - 45;
             }
         }
-        return true;
+        LevelLoadingScreen.extractChunksForRendering(graphics, cx, cy, 2, 0, statusView);
+        if (this.loadTracker.hasProgress()) {
+            int pct = Mth.clamp(Math.round(this.loadTracker.serverProgress() * 100.0F), 0, 100);
+            graphics.centeredText(this.font, pct + "%", cx, cy - statusView.radius() * 2 - 14, 0xFFFFFFFF);
+        }
+    }
+
+    @Inject(method = "onClose", at = @At("TAIL"))
+    private void worldpreview$onLoadingScreenClosed(CallbackInfo ci) {
+        WorldPreviewHermesCompat.notifyPreviewStateChanged(false);
     }
 }

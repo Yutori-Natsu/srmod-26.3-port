@@ -56,6 +56,7 @@ public final class SeedQueue implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         config.load();
+        HermesCompat.init();
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("seedqueue", "seedqueue"));
         playKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -213,8 +214,12 @@ public final class SeedQueue implements ClientModInitializer {
                 }
             }
             SpeedRunIGTCompat.onEnterQueuedWorld(entry);
+            boolean entryWasReady = entry.isReady();
             me.srmodport.worldpreview.WorldPreviewProperties preview = entry.detachPreviewProperties();
-            if (preview != null && !preview.isKilled() && preview.getRenderTarget() != null) {
+            if (!entryWasReady && preview != null && !preview.isKilled() && preview.getRenderTarget() != null) {
+                // Match 1.16.1 SeedQueue's smoothTransition: only adopt preview onto LevelLoadingScreen
+                // when entering a world that is still generating; ready worlds transition cleanly straight
+                // into the live world without flashing a fullscreen preview.
                 WorldPreview.adoptActivePreview(preview);
             } else {
                 if (preview != null) {

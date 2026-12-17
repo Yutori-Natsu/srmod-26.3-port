@@ -364,7 +364,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
                         WorldPreview.chunkMapPos = oldPos;
                         this.testedPreviewHotkeys = true;
                     }
-                    if (!this.capturedPreviewScreenshot && (sections >= 4 || this.stageTicks >= 16)) {
+                    if (!this.capturedPreviewScreenshot && WorldPreview.inPreview() && sections >= 4) {
                         this.capturedPreviewScreenshot = true;
                         captureScreenshot(mc, "02-worldpreview-3d.png", false);
                     }

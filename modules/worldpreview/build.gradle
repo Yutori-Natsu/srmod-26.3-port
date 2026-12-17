@@ -8,6 +8,5 @@ loom {
 
 dependencies {
 	implementation project(':modules:fast-reset')
-	implementation project(':modules:state-output')
 	implementation project(':modules:speedrunapi')
 }

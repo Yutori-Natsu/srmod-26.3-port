@@ -52,6 +52,7 @@ public final class SeedQueueEntry {
         if (server instanceof WorldPreviewServer wpServer) {
             this.previewProperties = wpServer.worldpreview$getProperties();
         }
+        HermesCompat.writeToWorldLog(server, "seedqueue_create", System.currentTimeMillis());
     }
 
     public IntegratedServer getServer() {
@@ -154,6 +155,7 @@ public final class SeedQueueEntry {
     public boolean lock() {
         if (!this.locked) {
             this.locked = true;
+            HermesCompat.writeToWorldLog(this.server, "seedqueue_lock", System.currentTimeMillis());
             SeedQueue.ping();
             return true;
         }
@@ -205,6 +207,7 @@ public final class SeedQueueEntry {
                 return;
             }
             this.discarded = true;
+            HermesCompat.writeToWorldLog(this.server, "seedqueue_discard", System.currentTimeMillis());
             FastReset.fastReset(this.server);
             this.unpause();
             WorldPreviewProperties preview = this.getPreviewProperties();
