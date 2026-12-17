@@ -1,0 +1,15 @@
+.gradle/
+build/
+run/
+out/
+dist/
+logs/
+modules/e2e-test/compat-mods/
+.idea/
+*.iml
+.vscode/
+*.log
+*.jfr
+hs_err_pid*.log
+crash-reports/
+.DS_Store

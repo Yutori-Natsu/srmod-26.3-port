@@ -1,0 +1,12 @@
+base {
+	archivesName = 'seedqueue'
+}
+
+dependencies {
+	implementation project(':modules:atum')
+	implementation project(':modules:fast-reset')
+	implementation project(':modules:state-output')
+	implementation project(':modules:worldpreview')
+	implementation project(':modules:speedrunapi')
+	compileOnly project(':modules:standardsettings')
+}

@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "me.contaria.speedrunapi.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "accessor.ScreenAccessor",
+    "entrypoint.MinecraftMixin",
+    "gui.OptionsScreenMixin"
+  ],
+  "server": [
+    "entrypoint.DedicatedServerMixin"
+  ],
+  "plugin": "me.contaria.speedrunapi.mixin_plugin.SpeedrunMixinConfigPlugin"
+}

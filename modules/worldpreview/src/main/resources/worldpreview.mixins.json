@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "me.srmodport.worldpreview.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "client.DebugRendererMixin",
+    "client.GameRendererMixin",
+    "client.LevelLoadingScreenMixin",
+    "client.LevelRendererMixin",
+    "client.SkyRendererMixin",
+    "server.ChunkMapMixin",
+    "server.MinecraftServerMixin",
+    "server.PrepareSpawnTaskMixin"
+  ]
+}

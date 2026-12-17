@@ -1,0 +1,56 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+}
+
+configure(subprojects.findAll { it.path.startsWith(':modules:') }) {
+	apply plugin: 'net.fabricmc.fabric-loom'
+	apply plugin: 'java-library'
+
+	group = rootProject.maven_group
+	version = "${rootProject.mod_version}+srmodport"
+
+	repositories {
+		mavenCentral()
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		maven {
+			name = 'JitPack'
+			url = 'https://jitpack.io'
+		}
+	}
+
+	dependencies {
+		minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+		implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+	}
+
+	afterEvaluate {
+		processResources {
+			inputs.property 'version', project.version.toString()
+			inputs.property 'minecraft_version', rootProject.minecraft_version
+			inputs.property 'loader_version', rootProject.loader_version
+
+			filesMatching('fabric.mod.json') {
+				expand(
+					'version': project.version.toString(),
+					'minecraft_version': rootProject.minecraft_version,
+					'loader_version': rootProject.loader_version
+				)
+			}
+		}
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		it.options.encoding = 'UTF-8'
+		it.options.release = 25
+	}
+
+	java {
+		sourceCompatibility = JavaVersion.VERSION_25
+		targetCompatibility = JavaVersion.VERSION_25
+		withSourcesJar()
+	}
+}

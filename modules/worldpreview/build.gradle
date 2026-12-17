@@ -1,0 +1,13 @@
+base {
+	archivesName = 'worldpreview'
+}
+
+loom {
+	accessWidenerPath = file('src/main/resources/worldpreview.accesswidener')
+}
+
+dependencies {
+	implementation project(':modules:fast-reset')
+	implementation project(':modules:state-output')
+	implementation project(':modules:speedrunapi')
+}

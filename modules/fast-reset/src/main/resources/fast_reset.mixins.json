@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "me.srmodport.fastreset.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "ChunkMapMixin",
+    "IntegratedServerMixin",
+    "MinecraftServerMixin",
+    "PauseScreenMixin",
+    "ServerChunkCacheMixin"
+  ]
+}

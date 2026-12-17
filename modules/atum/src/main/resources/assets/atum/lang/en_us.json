@@ -1,0 +1,15 @@
+{
+  "key.categories.atum": "Atum",
+  "key.atum.reset": "Create New World",
+  "atum.menu.reset": "Atum: Create New World",
+  "atum.menu.stop_resets": "Stop Resets & Quit",
+  "speedrunapi.config.atum.category.world": "World Creation",
+  "speedrunapi.config.atum.category.general": "General",
+  "speedrunapi.config.atum.option.seed": "Set Seed",
+  "speedrunapi.config.atum.option.difficulty": "Difficulty",
+  "speedrunapi.config.atum.option.hardcore": "Hardcore Mode",
+  "speedrunapi.config.atum.option.worldPresetIndex": "World Type Preset",
+  "speedrunapi.config.atum.option.generateStructures": "Generate Structures",
+  "speedrunapi.config.atum.option.bonusChest": "Bonus Chest",
+  "speedrunapi.config.atum.option.startAtumOnLaunch": "Start Resets on Launch"
+}

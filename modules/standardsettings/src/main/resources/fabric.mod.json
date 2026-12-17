@@ -1,0 +1,45 @@
+{
+	"schemaVersion": 1,
+	"id": "standardsettings",
+	"version": "${version}",
+	"name": "StandardSettings",
+	"description": "Resets settings to a configured default at the start of a run.",
+	"authors": [
+		{
+			"name": "contaria",
+			"contact": {
+				"homepage": "https://github.com/contariaa/"
+			}
+		}
+	],
+	"contributors": [
+		"tildejustin",
+		"Slackow",
+		"knawk",
+		"DesktopFolder",
+		"DuncanRuns",
+		"tesselslate",
+		"maskers"
+	],
+	"contact": {
+		"sources": "https://github.com/contariaa/StandardSettings",
+		"issues": "https://github.com/contariaa/StandardSettings/issues"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"custom": {
+		"speedrunapi": {
+			"config": "me.contaria.standardsettings.StandardSettingsConfig"
+		}
+	},
+	"mixins": [
+		"standardsettings.mixins.json"
+	],
+	"accessWidener": "standardsettings.accesswidener",
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "26.3",
+		"java": ">=25",
+		"speedrunapi": "*"
+	}
+}

@@ -1,0 +1,21 @@
+pluginManagement {
+	repositories {
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'srmod-port-26.3'
+
+include 'modules:speedrunapi'
+include 'modules:standardsettings'
+include 'modules:atum'
+include 'modules:fast-reset'
+include 'modules:state-output'
+include 'modules:worldpreview'
+include 'modules:seedqueue'
+include 'modules:e2e-test'

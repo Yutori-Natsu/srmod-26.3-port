@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "srmod-e2e-test",
+  "version": "${version}",
+  "name": "SRMod 26.3 E2E Test Harness",
+  "description": "Automated end-to-end verification harness for Atum, FastReset, StateOutput, WorldPreview, and SeedQueue on Minecraft 26.3.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "me.srmodport.e2e.E2EEntrypoint"
+    ]
+  },
+  "mixins": [
+    "srmod-e2e-test.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${minecraft_version}",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "speedrunapi": "*",
+    "standardsettings": "*",
+    "atum": "*",
+    "fast_reset": "*",
+    "state-output": "*",
+    "worldpreview": "*",
+    "seedqueue": "*"
+  }
+}

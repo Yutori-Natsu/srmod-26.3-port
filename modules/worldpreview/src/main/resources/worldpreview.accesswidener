@@ -1,0 +1,23 @@
+accessWidener v2 official
+accessible method net/minecraft/client/renderer/GameRenderer extractCamera (Lnet/minecraft/client/DeltaTracker;F)V
+accessible method net/minecraft/client/renderer/GameRenderer renderLevel ()V
+accessible field net/minecraft/client/renderer/GameRenderer lightmap Lnet/minecraft/client/renderer/Lightmap;
+accessible field net/minecraft/client/renderer/GameRenderer lightmapRenderStateExtractor Lnet/minecraft/client/renderer/LightmapRenderStateExtractor;
+accessible field net/minecraft/client/renderer/GameRenderer gameRenderState Lnet/minecraft/client/renderer/state/GameRenderState;
+accessible field net/minecraft/client/renderer/GameRenderer mainCamera Lnet/minecraft/client/Camera;
+accessible field net/minecraft/client/renderer/GameRenderer globalSettingsUniform Lnet/minecraft/client/renderer/GlobalSettingsUniform;
+accessible field net/minecraft/client/Minecraft level Lnet/minecraft/client/multiplayer/ClientLevel;
+accessible field net/minecraft/client/Minecraft player Lnet/minecraft/client/player/LocalPlayer;
+accessible field net/minecraft/client/Minecraft gameMode Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;
+mutable field net/minecraft/client/Minecraft levelRenderer Lnet/minecraft/client/renderer/LevelRenderer;
+mutable field net/minecraft/client/Minecraft levelExtractor Lnet/minecraft/client/renderer/extract/LevelExtractor;
+accessible field net/minecraft/client/Minecraft entityRenderDispatcher Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;
+accessible field net/minecraft/client/Minecraft blockEntityRenderDispatcher Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher;
+accessible field net/minecraft/client/Minecraft modelManager Lnet/minecraft/client/resources/model/ModelManager;
+accessible field net/minecraft/client/Minecraft textureManager Lnet/minecraft/client/renderer/texture/TextureManager;
+accessible field net/minecraft/client/Minecraft atlasManager Lnet/minecraft/client/resources/model/sprite/AtlasManager;
+accessible field net/minecraft/client/Minecraft shaderManager Lnet/minecraft/client/renderer/ShaderManager;
+accessible method net/minecraft/client/Minecraft setCameraEntity (Lnet/minecraft/world/entity/Entity;)V
+accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lcom/mojang/renderpearl/api/textures/GpuSampler;IIIIFFFFI)V
+accessible field net/minecraft/client/renderer/extract/LevelExtractor shouldInvalidateCompiledGeometry Z
+accessible field net/minecraft/client/renderer/extract/LevelExtractor shouldResetLevelRenderData Z

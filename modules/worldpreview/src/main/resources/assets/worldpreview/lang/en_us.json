@@ -1,0 +1,10 @@
+{
+  "key.categories.world_preview": "World Preview",
+  "key.world_preview.reset": "Leave Preview",
+  "key.world_preview.freeze": "Freeze Preview",
+  "key.world_preview.cycle_chunkmap": "Cycle ChunkMap Position",
+  "speedrunapi.config.worldpreview.option.enabled": "Enable World Preview",
+  "speedrunapi.config.worldpreview.option.chunkMapPos": "Chunk Map Position",
+  "speedrunapi.config.worldpreview.option.chunksPerFrame": "Chunk Packets Per Frame",
+  "speedrunapi.config.worldpreview.option.killOnReset": "Kill Server on Preview Reset"
+}

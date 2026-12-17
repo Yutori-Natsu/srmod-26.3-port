@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "package": "me.srmodport.seedqueue.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "client.MinecraftMixin",
+    "client.WorldOpenFlowsMixin",
+    "compat.AtumMixin",
+    "compat.BiomeModificationImplMixin",
+    "compat.DimensionModificationImplMixin",
+    "server.BlockableEventLoopMixin",
+    "server.ChunkGeneratorMixin",
+    "server.ChunkGeneratorStructureStateMixin",
+    "server.ChunkMapMixin",
+    "server.ClimateRTreeMixin",
+    "server.ConcentricRingsStructurePlacementMixin",
+    "server.MaterialRuleContextMixin",
+    "server.MaterialSystemMixin",
+    "server.MinecraftServerMixin",
+    "server.MultiNoiseBiomeSourceMixin",
+    "server.RandomStateMixin",
+    "server.StructureTemplateManagerMixin",
+    "server.StructureTemplatePaletteMixin"
+  ]
+}

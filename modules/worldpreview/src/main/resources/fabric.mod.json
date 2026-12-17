@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "worldpreview",
+  "version": "${version}",
+  "name": "WorldPreview",
+  "description": "Multi-instance-ready live 3D world preview during world loading for Minecraft 26.3.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "me.srmodport.worldpreview.WorldPreview"
+    ]
+  },
+  "custom": {
+    "speedrunapi": {
+      "config": "me.srmodport.worldpreview.WorldPreviewConfig"
+    }
+  },
+  "accessWidener": "worldpreview.accesswidener",
+  "mixins": [
+    "worldpreview.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${minecraft_version}",
+    "fabric-api": "*",
+    "speedrunapi": "*"
+  }
+}

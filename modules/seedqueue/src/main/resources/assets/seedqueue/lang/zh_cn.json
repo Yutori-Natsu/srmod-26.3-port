@@ -1,0 +1,8 @@
+{
+  "seedqueue.wall.title": "SeedQueue 预览墙",
+  "seedqueue.wall.empty": "后台生成中...",
+  "key.seedqueue.benchmark": "开始/停止 RPS 跑分",
+  "key.seedqueue.auto_tune": "自动计算最优参数",
+  "speedrunapi.config.seedqueue.option.benchmarkDurationSeconds": "跑分时长（秒，0=手动停止）",
+  "speedrunapi.config.seedqueue.option.autoTuneStepSeconds": "自动调优单步测试时长（秒）"
+}

@@ -1,0 +1,72 @@
+base {
+	archivesName = 'srmod-e2e-test'
+}
+
+def isVanillaParity = project.hasProperty('parityVanilla') && project.property('parityVanilla').toString().toBoolean()
+
+loom {
+	runs {
+		e2eClient {
+			client()
+			name = 'E2E Client Test (Full Compat Stack)'
+			vmArg '-Dsrmod.e2e=true'
+			vmArg '-Xmx4G'
+			runDir = 'run'
+		}
+		captureTransitionsClient {
+			client()
+			name = 'E2E Frame-by-Frame Transition Capture'
+			vmArg '-Dsrmod.e2e=true'
+			vmArg '-Dsrmod.e2e.captureTransitions=true'
+			vmArg '-Xmx4G'
+			runDir = 'run'
+		}
+		anyPercentClient {
+			client()
+			name = 'Any% Single-World Soak Test (Full Compat Stack)'
+			vmArg '-Dsrmod.e2e=true'
+			vmArg '-Dsrmod.e2e.mode=anypercent'
+			vmArg '-Xmx4G'
+			runDir = 'run'
+		}
+		parityClient {
+			client()
+			name = isVanillaParity ? 'Parity Baseline (Pure Vanilla 26.3)' : 'Parity Test (26.3.7+srmodport Full Stack)'
+			vmArg '-Dsrmod.e2e=true'
+			vmArg '-Dsrmod.e2e.mode=parity'
+			vmArg "-Dsrmod.parity.profile=${project.findProperty('parityProfile') ?: (isVanillaParity ? 'vanilla' : 'modded')}"
+			vmArg "-Dsrmod.parity.seeds=${project.findProperty('paritySeeds') ?: ''}"
+			vmArg "-Dsrmod.parity.dumpRaw=${project.findProperty('parityDumpRaw') ?: 'false'}"
+			vmArg '-Xmx4G'
+			runDir = 'run'
+		}
+		localBenchClient {
+			client()
+			name = 'Local Wall RPS Benchmark (26.3.7+srmodport)'
+			vmArg '-Dsrmod.e2e=true'
+			vmArg '-Dsrmod.e2e.mode=bench'
+			vmArg "-Dsrmod.bench.duration=${project.findProperty('benchDuration') ?: '30'}"
+			vmArg "-Dsrmod.bench.radius=${project.findProperty('benchRadius') ?: '1'}"
+			vmArg "-Dsrmod.bench.concurrent=${project.findProperty('benchConcurrent') ?: '3'}"
+			vmArg "-Dsrmod.bench.chunkmapOnly=${project.findProperty('benchChunkmapOnly') ?: 'false'}"
+			vmArg '-Xmx4G'
+			runDir = 'run'
+		}
+	}
+}
+
+dependencies {
+	def srmodScope = isVanillaParity ? 'compileOnly' : 'implementation'
+	add(srmodScope, project(':modules:speedrunapi'))
+	add(srmodScope, project(':modules:standardsettings'))
+	add(srmodScope, project(':modules:atum'))
+	add(srmodScope, project(':modules:fast-reset'))
+	add(srmodScope, project(':modules:state-output'))
+	add(srmodScope, project(':modules:worldpreview'))
+	add(srmodScope, project(':modules:seedqueue'))
+
+	if (!isVanillaParity) {
+		// Target 26.3 MCSR third-party compatibility stack (Sodium, SpeedRunIGT, Hermes+Core, Planifolia, ForcePort)
+		runtimeOnly fileTree(dir: 'compat-mods', include: '*.jar')
+	}
+}

@@ -1,0 +1,7 @@
+base {
+	archivesName = 'speedrunapi'
+}
+
+dependencies {
+	include(api(annotationProcessor('com.github.bawnorton.mixinsquared:mixinsquared-fabric:0.1.1')))
+}

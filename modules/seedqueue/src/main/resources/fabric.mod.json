@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "seedqueue",
+  "version": "${version}",
+  "name": "SeedQueue",
+  "description": "Generates worlds in the background for faster resetting on Minecraft 26.3.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "me.srmodport.seedqueue.SeedQueue"
+    ]
+  },
+  "custom": {
+    "speedrunapi": {
+      "config": "me.srmodport.seedqueue.SeedQueueConfig"
+    }
+  },
+  "mixins": [
+    "seedqueue.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${minecraft_version}",
+    "fabric-api": "*",
+    "atum": "*",
+    "speedrunapi": "*"
+  }
+}

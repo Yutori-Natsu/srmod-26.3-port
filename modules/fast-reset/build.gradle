@@ -1,0 +1,11 @@
+base {
+	archivesName = 'fast-reset'
+}
+
+loom {
+	accessWidenerPath = file('src/main/resources/fast_reset.accesswidener')
+}
+
+dependencies {
+	implementation project(':modules:speedrunapi')
+}

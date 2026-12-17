@@ -1,0 +1,6 @@
+{
+  "key.categories.world_preview": "世界预览 (WorldPreview)",
+  "key.world_preview.reset": "退出预览并重置",
+  "key.world_preview.freeze": "冻结预览画面",
+  "key.world_preview.cycle_chunkmap": "切换区块图位置"
+}

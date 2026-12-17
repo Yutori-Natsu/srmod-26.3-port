@@ -1,0 +1,11 @@
+base {
+	archivesName = 'standardsettings'
+}
+
+loom {
+	accessWidenerPath = file('src/main/resources/standardsettings.accesswidener')
+}
+
+dependencies {
+	implementation project(':modules:speedrunapi')
+}

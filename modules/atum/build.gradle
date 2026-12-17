@@ -1,0 +1,8 @@
+base {
+	archivesName = 'atum'
+}
+
+dependencies {
+	compileOnly project(':modules:fast-reset')
+	implementation project(':modules:speedrunapi')
+}

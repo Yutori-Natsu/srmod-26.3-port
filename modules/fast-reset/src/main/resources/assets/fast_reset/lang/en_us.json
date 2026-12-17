@@ -1,0 +1,5 @@
+{
+  "fast_reset.menu.quitWorld": "Save & Quit (Fast)",
+  "speedrunapi.config.fast_reset.option.buttonLocation": "Button Location",
+  "speedrunapi.config.fast_reset.option.alwaysSaveAfter": "Always Save Worlds"
+}
