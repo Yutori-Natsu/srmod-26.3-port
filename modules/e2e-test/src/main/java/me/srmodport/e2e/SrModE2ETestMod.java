@@ -18,6 +18,7 @@ import me.srmodport.worldpreview.WorldPreview;
 import me.srmodport.worldpreview.WorldPreviewProperties;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -78,6 +79,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
         PLAY_WORLD_2_AND_DIRECT_SWITCH_TO_WORLD_3,
         PLAY_WORLD_3_AND_CLICK_FASTRESET_BUTTON,
         TEST_ATUM_SSG_WORLD_4,
+        TEST_EARLY_ATUM_ABORT_TO_SQ_WALL,
         WAIT_FINAL_TITLE_SCREEN,
         DONE
     }
@@ -127,6 +129,11 @@ public final class SrModE2ETestMod implements ClientModInitializer {
     private String world4Id;
     private long world4Seed;
 
+    // Early Atum abort -> SeedQueue Wall
+    private boolean earlyAbortLaunched;
+    private boolean earlyAbortTriggered;
+    private boolean earlyAbortWasInDoWorldLoad;
+
     @Override
     public void onInitializeClient() {
         if (!ENABLED) {
@@ -163,6 +170,31 @@ public final class SrModE2ETestMod implements ClientModInitializer {
         }
 
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof LevelLoadingScreen loadingScreen) {
+                ScreenEvents.afterExtract(loadingScreen).register((s, graphics, mouseX, mouseY, tickDelta) -> {
+                    this.onLevelLoadingScreenRendered(client, loadingScreen);
+                });
+            }
+        });
+    }
+
+    private void onLevelLoadingScreenRendered(Minecraft mc, LevelLoadingScreen loadingScreen) {
+        if (this.stage != Stage.TEST_EARLY_ATUM_ABORT_TO_SQ_WALL || !this.earlyAbortLaunched || this.earlyAbortTriggered) {
+            return;
+        }
+        if (!WorldPreview.inPreview()) {
+            return;
+        }
+        String expectedLabel = net.minecraft.network.chat.Component.translatable("menu.returnToMenu").getString();
+        for (GuiEventListener child : loadingScreen.children()) {
+            if (child instanceof Button btn && btn.visible && expectedLabel.equals(btn.getMessage().getString())) {
+                this.earlyAbortTriggered = true;
+                this.earlyAbortWasInDoWorldLoad = WorldPreview.isInDoWorldLoad();
+                btn.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                return;
+            }
+        }
     }
 
     private void onClientTick(Minecraft mc) {
@@ -192,6 +224,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
                 case PLAY_WORLD_2_AND_DIRECT_SWITCH_TO_WORLD_3 -> this.tickPlayWorld2AndSwitch(mc);
                 case PLAY_WORLD_3_AND_CLICK_FASTRESET_BUTTON -> this.tickPlayWorld3AndFastReset(mc);
                 case TEST_ATUM_SSG_WORLD_4 -> this.tickAtumSsgWorld4(mc);
+                case TEST_EARLY_ATUM_ABORT_TO_SQ_WALL -> this.tickEarlyAtumAbortToWall(mc);
                 case WAIT_FINAL_TITLE_SCREEN -> this.tickWaitFinalTitleScreen(mc);
                 case DONE -> {}
             }
@@ -927,7 +960,52 @@ public final class SrModE2ETestMod implements ClientModInitializer {
             Atum.stopRunning();
             FastReset.fastReset(server);
             mc.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
-            this.advance(Stage.WAIT_FINAL_TITLE_SCREEN);
+            this.advance(Stage.TEST_EARLY_ATUM_ABORT_TO_SQ_WALL);
+        }
+    }
+
+    private void tickEarlyAtumAbortToWall(Minecraft mc) {
+        if (!this.earlyAbortLaunched) {
+            if (!(mc.gui.screen() instanceof TitleScreen)) {
+                return;
+            }
+            this.stageTicks++;
+            if (this.stageTicks < 5) {
+                return;
+            }
+            // Re-enable SeedQueue Wall and launch Atum from TitleScreen; abort mid-LevelLoadingScreen
+            // using the real "Save and Quit to Title" button while WorldPreview is active (before load finishes).
+            SeedQueue.config.maxCapacity = 4;
+            SeedQueue.config.useWall = true;
+            SeedQueue.config.bypassWall = false;
+            Atum.config.seed = "";
+            this.earlyAbortLaunched = true;
+            this.stageTicks = 0;
+            Atum.createNewWorld(mc);
+            return;
+        }
+
+        if (mc.level != null && mc.player != null && mc.gui.screen() == null && !this.earlyAbortTriggered) {
+            this.fail("Early Atum abort test missed LevelLoadingScreen and entered world directly!");
+            return;
+        }
+
+        if (this.earlyAbortTriggered && mc.gui.screen() instanceof SeedQueueWallScreen wallScreen) {
+            this.stageTicks++;
+            if (this.stageTicks == 10) {
+                if (!SeedQueue.isActive()) {
+                    this.fail("SeedQueue was not active after early Atum abort into SeedQueueWallScreen!");
+                    return;
+                }
+                if (mc.getSingleplayerServer() != null || mc.level != null) {
+                    this.fail("Aborted singleplayer server/level was not torn down after early Atum abort!");
+                    return;
+                }
+                this.passStage("Stage 8B: Early Atum Quit -> SeedQueueWallScreen OK (no freeze, inDoWorldLoad="
+                        + this.earlyAbortWasInDoWorldLoad + ", queueSize=" + SeedQueue.getEntries().size() + ")");
+                wallScreen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+                this.advance(Stage.WAIT_FINAL_TITLE_SCREEN);
+            }
         }
     }
 

@@ -125,10 +125,7 @@ public abstract class LevelLoadingScreenMixin extends Screen {
         );
         Button saveAndQuit = this.addRenderableWidget(
                 Button.builder(Component.translatable("menu.returnToMenu"), btn -> {
-                    WorldPreviewProperties preview = WorldPreview.activePreview;
-                    if (preview != null) {
-                        preview.kill();
-                    }
+                    WorldPreview.abortActivePreview(this.minecraft);
                 }).bounds(centerX - 102, topY + 96, 204, 20).build()
         );
 
@@ -146,6 +143,25 @@ public abstract class LevelLoadingScreenMixin extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (super.keyPressed(event)) {
             return true;
+        }
+        if (this.reason == LevelLoadingScreen.Reason.OTHER) {
+            if (WorldPreview.resetKey != null && WorldPreview.resetKey.matches(event)) {
+                if (WorldPreview.config == null || WorldPreview.config.killOnReset) {
+                    WorldPreview.abortActivePreview(this.minecraft);
+                }
+                return true;
+            }
+            if (WorldPreview.freezeKey != null && WorldPreview.freezeKey.matches(event)) {
+                WorldPreview.freezePreview = !WorldPreview.freezePreview;
+                return true;
+            }
+            if (WorldPreview.cycleChunkMapKey != null && WorldPreview.cycleChunkMapKey.matches(event)) {
+                WorldPreview.chunkMapPos = (WorldPreview.chunkMapPos + 1) % 4;
+                if (WorldPreview.config != null) {
+                    WorldPreview.config.chunkMapPos = WorldPreview.chunkMapPos;
+                }
+                return true;
+            }
         }
         if (this.worldpreview$isPreviewActive() && event.key() == InputConstants.KEY_ESCAPE) {
             if (this.worldpreview$showMenu) {

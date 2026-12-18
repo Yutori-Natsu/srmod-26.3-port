@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
@@ -59,6 +60,8 @@ public final class WorldPreview implements ClientModInitializer {
     public static volatile boolean freezePreview = false;
     public static volatile int chunkMapPos = 0;
     public static volatile boolean enabled = true;
+    private static volatile boolean inDoWorldLoad = false;
+    private static volatile boolean abortingPreview = false;
 
     /**
      * Optional hook for SeedQueue to intercept newly created WorldPreviewProperties
@@ -109,9 +112,8 @@ public final class WorldPreview implements ClientModInitializer {
             }
             while (resetKey.consumeClick()) {
                 if (client.gui.screen() instanceof LevelLoadingScreen) {
-                    WorldPreviewProperties preview = activePreview;
-                    if (preview != null && (config == null || config.killOnReset)) {
-                        preview.kill();
+                    if (config == null || config.killOnReset) {
+                        abortActivePreview(client);
                     }
                 }
             }
@@ -139,6 +141,104 @@ public final class WorldPreview implements ClientModInitializer {
 
     public static boolean isAdoptedPreview() {
         return adoptedPreview && activePreview != null && !activePreview.isKilled();
+    }
+
+    public static void setInDoWorldLoad(boolean value) {
+        inDoWorldLoad = value;
+    }
+
+    public static boolean isInDoWorldLoad() {
+        return inDoWorldLoad;
+    }
+
+    /**
+     * Aborts the currently loading singleplayer world cleanly from LevelLoadingScreen
+     * (either during {@code Minecraft#doWorldLoad}'s {@code waitForServer} loop or during
+     * {@code PrepareSpawnTask}) and transitions back to {@link TitleScreen} (which lets Atum /
+     * SeedQueue immediately open SeedQueueWallScreen or reset cleanly).
+     */
+    public static void abortActivePreview(Minecraft mc) {
+        if (mc == null) {
+            return;
+        }
+        WorldPreviewProperties preview = activePreview;
+        if (preview != null) {
+            preview.kill();
+        }
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server instanceof WorldPreviewServer wpServer) {
+            wpServer.worldpreview$kill();
+        }
+        if (inDoWorldLoad) {
+            // MinecraftMixin breaks out of doWorldLoad's waitForServer loop on the next iteration
+            // and calls completeAbortedDoWorldLoad(mc) once the profiler section has popped cleanly.
+            return;
+        }
+        mc.schedule(() -> finishAbortedPreview(mc));
+    }
+
+    /**
+     * Called from {@code MinecraftMixin} right after breaking out of {@code doWorldLoad}'s
+     * {@code waitForServer} loop when the loading world was killed.
+     */
+    public static void completeAbortedDoWorldLoad(Minecraft mc) {
+        RenderSystem.assertOnRenderThread();
+        if (abortingPreview) {
+            return;
+        }
+        abortingPreview = true;
+        try {
+            try {
+                clearActivePreview();
+            } catch (Throwable t) {
+                LOGGER.warn("Deferred preview cleanup after abort", t);
+            }
+            if (mc instanceof WorldPreviewClient wpClient) {
+                wpClient.worldpreview$closePendingConnection();
+            }
+            if (mc.level != null || mc.getSingleplayerServer() != null) {
+                mc.disconnectWithProgressScreen();
+            }
+            // Defer opening TitleScreen to the next client task drain (mc.schedule, NOT mc.execute)
+            // so doWorldLoad's callers (e.g. SeedQueue#play's try/finally, WorldOpenFlows) finish unwinding cleanly first.
+            mc.schedule(() -> {
+                if (mc.getSingleplayerServer() == null && mc.level == null) {
+                    mc.gui.setScreen(new TitleScreen());
+                }
+            });
+        } finally {
+            abortingPreview = false;
+        }
+    }
+
+    /**
+     * Completes an abort triggered after {@code doWorldLoad} already returned (e.g. during
+     * {@code PrepareSpawnTask} while {@code pendingConnection != null}).
+     */
+    public static void finishAbortedPreview(Minecraft mc) {
+        RenderSystem.assertOnRenderThread();
+        if (abortingPreview) {
+            return;
+        }
+        abortingPreview = true;
+        try {
+            try {
+                clearActivePreview();
+            } catch (Throwable t) {
+                LOGGER.warn("Deferred preview cleanup after abort", t);
+            }
+            if (mc instanceof WorldPreviewClient wpClient) {
+                wpClient.worldpreview$closePendingConnection();
+            }
+            if (mc.level != null || mc.getSingleplayerServer() != null) {
+                mc.disconnectWithProgressScreen();
+            }
+            if (mc.getSingleplayerServer() == null && mc.level == null) {
+                mc.gui.setScreen(new TitleScreen());
+            }
+        } finally {
+            abortingPreview = false;
+        }
     }
 
     /**
@@ -241,7 +341,7 @@ public final class WorldPreview implements ClientModInitializer {
         if (prev != null && prev != props) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null) {
-                mc.execute(prev::close);
+                mc.schedule(prev::close);
             }
         }
     }

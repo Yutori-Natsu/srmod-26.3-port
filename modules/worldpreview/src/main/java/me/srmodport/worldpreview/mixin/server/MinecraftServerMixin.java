@@ -1,5 +1,6 @@
 package me.srmodport.worldpreview.mixin.server;
 
+import me.srmodport.fastreset.FastReset;
 import me.srmodport.worldpreview.WorldPreview;
 import me.srmodport.worldpreview.WorldPreviewProperties;
 import me.srmodport.worldpreview.WorldPreviewServer;
@@ -29,6 +30,9 @@ public abstract class MinecraftServerMixin implements WorldPreviewServer {
 
     @Unique
     private boolean worldpreview$isNewWorld;
+
+    @Unique
+    private volatile boolean worldpreview$killed;
 
     @Unique
     @Nullable
@@ -67,14 +71,24 @@ public abstract class MinecraftServerMixin implements WorldPreviewServer {
 
     @Override
     public boolean worldpreview$kill() {
+        boolean firstKill = !this.worldpreview$killed;
+        this.worldpreview$killed = true;
         WorldPreviewProperties props = this.worldpreview$properties;
-        return props != null && props.kill();
+        if (props != null) {
+            return props.kill() || firstKill;
+        }
+        if (firstKill) {
+            MinecraftServer self = (MinecraftServer) (Object) this;
+            FastReset.fastReset(self);
+            self.halt(false);
+        }
+        return firstKill;
     }
 
     @Override
     public boolean worldpreview$isKilled() {
         WorldPreviewProperties props = this.worldpreview$properties;
-        return props != null && props.isKilled();
+        return this.worldpreview$killed || (props != null && props.isKilled());
     }
 
     @Inject(method = "createLevels", at = @At("HEAD"))
@@ -86,7 +100,7 @@ public abstract class MinecraftServerMixin implements WorldPreviewServer {
 
     @Inject(method = "prepareLevels", at = @At("HEAD"))
     private void worldpreview$onPrepareLevelsHead(CallbackInfo ci) {
-        if (!this.isRunning() || !this.worldpreview$isNewWorld) {
+        if (!this.isRunning() || !this.worldpreview$isNewWorld || this.worldpreview$isKilled()) {
             return;
         }
         WorldPreview.configure(this.overworld());

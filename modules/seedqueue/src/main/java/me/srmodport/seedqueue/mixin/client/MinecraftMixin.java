@@ -122,10 +122,27 @@ public abstract class MinecraftMixin {
             ),
             cancellable = true
     )
-    private void seedQueue$cancelJoiningInQueue(CallbackInfo ci) {
+    private void seedQueue$cancelJoiningInQueue(
+            LevelStorageSource.LevelStorageAccess storageAccess,
+            PackRepository packRepository,
+            WorldStem worldStem,
+            Optional<GameRules> gameRules,
+            boolean newWorld,
+            CallbackInfo ci
+    ) {
         if (SeedQueue.inQueue()) {
             ci.cancel();
+            return;
         }
+        // Capture cached resources and start SeedQueue BEFORE doWorldLoad enters waitForServer
+        // so aborting World #1 early from WorldPreview immediately transitions into SeedQueueWallScreen.
+        if (me.srmodport.seedqueue.SeedQueueResourceCache.get() == null) {
+            me.srmodport.seedqueue.SeedQueueResourceCache.captureFrom(worldStem);
+        }
+        if (Atum.isRunning() && !SeedQueue.isActive()) {
+            SeedQueue.start();
+        }
+        SeedQueue.ping();
     }
 
     @Inject(method = "doWorldLoad", at = @At("TAIL"))

@@ -10,6 +10,7 @@
     "client.GameRendererMixin",
     "client.LevelLoadingScreenMixin",
     "client.LevelRendererMixin",
+    "client.MinecraftMixin",
     "client.SkyRendererMixin",
     "server.ChunkMapMixin",
     "server.MinecraftServerMixin",
