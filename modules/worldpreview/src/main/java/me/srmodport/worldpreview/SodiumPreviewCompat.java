@@ -2,9 +2,11 @@ package me.srmodport.worldpreview;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Collection;
 
 /**
  * Reflection-safe compatibility bridge for Sodium 0.9.x on Minecraft 26.3.
@@ -32,6 +34,16 @@ public final class SodiumPreviewCompat {
     private static Method sodiumOptionsMethod;
     private static Field performanceField;
     private static Field chunkBuilderThreadsField;
+    private static Method getWorldRendererMethod;
+    private static Field renderSectionManagerField;
+    private static Field rsmBuilderField;
+    private static Field rsmBuildResultsField;
+    private static Field rsmDeferredTasksField;
+    private static Field rsmNeedsGraphUpdateField;
+    private static Field rsmNeedsRenderListUpdateField;
+    private static Field rsmPendingTaskField;
+    private static Method builderIsQueueEmptyMethod;
+    private static Method builderBusyThreadCountMethod;
 
     private SodiumPreviewCompat() {
     }
@@ -68,6 +80,31 @@ public final class SodiumPreviewCompat {
                     chunkBuilderThreadsField = performanceField.getType().getField("chunkBuilderThreads");
                 } catch (Throwable t) {
                     WorldPreview.LOGGER.warn("Failed to bind Sodium chunkBuilderThreads reflection bridge", t);
+                }
+                try {
+                    Class<?> extClass = Class.forName("net.caffeinemc.mods.sodium.client.world.LevelRendererExtension");
+                    getWorldRendererMethod = extClass.getMethod("sodium$getWorldRenderer");
+                    Class<?> swrClass = Class.forName("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer");
+                    renderSectionManagerField = swrClass.getDeclaredField("renderSectionManager");
+                    renderSectionManagerField.setAccessible(true);
+                    Class<?> rsmClass = renderSectionManagerField.getType();
+                    rsmBuilderField = rsmClass.getDeclaredField("builder");
+                    rsmBuilderField.setAccessible(true);
+                    rsmBuildResultsField = rsmClass.getDeclaredField("buildResults");
+                    rsmBuildResultsField.setAccessible(true);
+                    rsmDeferredTasksField = rsmClass.getDeclaredField("deferredTasks");
+                    rsmDeferredTasksField.setAccessible(true);
+                    rsmNeedsGraphUpdateField = rsmClass.getDeclaredField("needsGraphUpdate");
+                    rsmNeedsGraphUpdateField.setAccessible(true);
+                    rsmNeedsRenderListUpdateField = rsmClass.getDeclaredField("needsRenderListUpdate");
+                    rsmNeedsRenderListUpdateField.setAccessible(true);
+                    rsmPendingTaskField = rsmClass.getDeclaredField("pendingTask");
+                    rsmPendingTaskField.setAccessible(true);
+                    Class<?> builderClass = rsmBuilderField.getType();
+                    builderIsQueueEmptyMethod = builderClass.getMethod("isBuildQueueEmpty");
+                    builderBusyThreadCountMethod = builderClass.getMethod("getBusyThreadCount");
+                } catch (Throwable t) {
+                    WorldPreview.LOGGER.debug("Failed to bind Sodium RenderSectionManager completion bridge", t);
                 }
             }
             initialized = true;
@@ -164,6 +201,52 @@ public final class SodiumPreviewCompat {
         } catch (Throwable ignored) {
         }
         return -1;
+    }
+
+    /**
+     * Returns true only when Sodium has truly finished all chunk compilation, mesh uploads,
+     * deferred rebuilds, and async culling/graph updates for the given preview LevelRenderer.
+     * Sodium's {@code isTerrainRenderComplete()} only checks {@code ChunkBuilder.queue.isEmpty()},
+     * which can return true while worker threads are still meshing or finished meshes are still
+     * waiting in {@code buildResults} to be uploaded!
+     */
+    public static boolean isSodiumRenderComplete(LevelRenderer lr) {
+        if (!HAS_SODIUM || lr == null) {
+            return true;
+        }
+        ensureInitialized();
+        if (getWorldRendererMethod == null || renderSectionManagerField == null) {
+            return true;
+        }
+        try {
+            Object swr = getWorldRendererMethod.invoke(lr);
+            if (swr == null) {
+                return true;
+            }
+            Object rsm = renderSectionManagerField.get(swr);
+            if (rsm == null) {
+                return false;
+            }
+            if (rsmDeferredTasksField.getInt(rsm) > 0) {
+                return false;
+            }
+            Object results = rsmBuildResultsField.get(rsm);
+            if (results instanceof Collection<?> col && !col.isEmpty()) {
+                return false;
+            }
+            Object builder = rsmBuilderField.get(rsm);
+            if (builder != null) {
+                if (!(Boolean) builderIsQueueEmptyMethod.invoke(builder)) {
+                    return false;
+                }
+                if ((Integer) builderBusyThreadCountMethod.invoke(builder) > 0) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
     /**

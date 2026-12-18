@@ -521,7 +521,10 @@ public final class WorldPreviewProperties {
             }
         }
         try {
-            return this.previewLevelRenderer.hasRenderedAllSections();
+            if (!this.previewLevelRenderer.hasRenderedAllSections()) {
+                return false;
+            }
+            return SodiumPreviewCompat.isSodiumRenderComplete(this.previewLevelRenderer);
         } finally {
             if (swap) {
                 mc.levelRenderer = prevLr;

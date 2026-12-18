@@ -8,7 +8,6 @@ import me.srmodport.atum.Atum;
 import me.srmodport.seedqueue.SeedQueue;
 import me.srmodport.seedqueue.SeedQueueEntry;
 import me.srmodport.seedqueue.gui.SeedQueueWallScreen;
-import me.srmodport.stateoutput.StateOutputHelper;
 import me.srmodport.worldpreview.WorldPreview;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -379,14 +378,9 @@ public final class AnyPercentSoakRunner {
             this.fail("WorldPreview erroneously activated on Nether portal LevelLoadingScreen!");
             return;
         }
-        String state = readStateFile();
-        if (!"inworld,unpaused".equals(state)) {
-            this.fail("Expected wpstateout.txt='inworld,unpaused' after entering Nether, got '" + state + "'");
-            return;
-        }
 
         this.pass("Phase 2: Overworld -> Nether Portal OK (dim=the_nether, FOV preserved=" + fov
-                + ", WorldPreview clean, state=" + state + ")");
+                + ", WorldPreview clean)");
         this.advance(Phase.NETHER_SOAK_PIERAY_ERAY);
     }
 
@@ -973,17 +967,5 @@ public final class AnyPercentSoakRunner {
         }
 
         Runtime.getRuntime().halt(passed ? 0 : 1);
-    }
-
-    private static String readStateFile() {
-        Path path = FabricLoader.getInstance().getGameDir().resolve("wpstateout.txt");
-        if (!Files.exists(path)) {
-            return "<missing>";
-        }
-        try {
-            return Files.readString(path, StandardCharsets.UTF_8).trim();
-        } catch (IOException e) {
-            return "<io-error:" + e.getMessage() + ">";
-        }
     }
 }

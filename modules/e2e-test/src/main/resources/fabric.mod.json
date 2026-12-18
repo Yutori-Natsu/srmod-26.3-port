@@ -3,7 +3,7 @@
   "id": "srmod-e2e-test",
   "version": "${version}",
   "name": "SRMod 26.3 E2E Test Harness",
-  "description": "Automated end-to-end verification harness for Atum, FastReset, StateOutput, WorldPreview, and SeedQueue on Minecraft 26.3.",
+  "description": "Automated end-to-end verification harness for Atum, FastReset, WorldPreview, SeedQueue, and Hermes on Minecraft 26.3.",
   "environment": "client",
   "entrypoints": {
     "client": [
@@ -23,7 +23,6 @@
     "standardsettings": "*",
     "atum": "*",
     "fast_reset": "*",
-    "state-output": "*",
     "worldpreview": "*",
     "seedqueue": "*"
   }

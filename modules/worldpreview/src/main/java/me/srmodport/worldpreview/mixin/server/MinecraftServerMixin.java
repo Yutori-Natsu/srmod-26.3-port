@@ -49,6 +49,11 @@ public abstract class MinecraftServerMixin implements WorldPreviewServer {
     }
 
     @Override
+    public @Nullable Vec3 worldpreview$peekPrecomputedSpawnPos() {
+        return this.worldpreview$precomputedSpawnPos;
+    }
+
+    @Override
     public @Nullable Vec3 worldpreview$consumePrecomputedSpawnPos() {
         Vec3 pos = this.worldpreview$precomputedSpawnPos;
         this.worldpreview$precomputedSpawnPos = null;
@@ -99,17 +104,6 @@ public abstract class MinecraftServerMixin implements WorldPreviewServer {
     private void worldpreview$abortPrepareLevelsIfKilled(CallbackInfo ci) {
         if (this.worldpreview$isKilled() || !this.isRunning()) {
             ci.cancel();
-            return;
-        }
-        WorldPreviewProperties props = this.worldpreview$properties;
-        if (props != null && this.worldpreview$precomputedSpawnPos == null) {
-            ServerLevel overworld = this.overworld();
-            Vec3 exactSpawn = WorldPreview.tryPrecomputePlayerSpawnEarly(overworld, props);
-            if (exactSpawn != null) {
-                this.worldpreview$precomputedSpawnPos = exactSpawn;
-                props.setExactSpawnPos(exactSpawn);
-                WorldPreview.flushGeneratedChunks(overworld, props, 1);
-            }
         }
     }
 

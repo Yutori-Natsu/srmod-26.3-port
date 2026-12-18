@@ -8,7 +8,10 @@ import me.srmodport.seedqueue.SeedQueue;
 import me.srmodport.seedqueue.SeedQueueEntry;
 import me.srmodport.seedqueue.SeedQueueExecutorWrapper;
 import me.srmodport.seedqueue.SeedQueueResourceCache;
+import me.srmodport.worldpreview.WorldPreviewServer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.level.ChunkLoadCounter;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -150,9 +153,17 @@ public abstract class MinecraftServerMixin implements SQMinecraftServer {
     )
     private void seedQueue$pregenerateSpawnChunksInQueue(ChunkLoadCounter instance, ServerLevel level, Runnable runnable, Operation<Void> original) {
         if (this.seedQueue$inQueue() && level.dimension() == Level.OVERWORLD) {
-            // Read overworldData().getRespawnData().pos() directly because effectiveRespawnData
-            // (level.getRespawnData()) is still (0,0,0) during prepareLevels().
-            ChunkPos spawnChunk = ChunkPos.containing(level.getServer().getWorldData().overworldData().getRespawnData().pos());
+            // Center pregen on the exact PlayerSpawnFinder spawn chunk (if precomputed by WorldPreview)
+            // so even at pregenChunkRadius=1 the player stands in the center of the 3x3 ring instead of on
+            // an edge chunk staring into ungenerated void.
+            BlockPos centerPos = level.getServer().getWorldData().overworldData().getRespawnData().pos();
+            if (level.getServer() instanceof WorldPreviewServer wpServer) {
+                Vec3 exactSpawn = wpServer.worldpreview$peekPrecomputedSpawnPos();
+                if (exactSpawn != null) {
+                    centerPos = BlockPos.containing(exactSpawn);
+                }
+            }
+            ChunkPos spawnChunk = ChunkPos.containing(centerPos);
             this.levelLoadListener.updateFocus(level.dimension(), spawnChunk);
             int radius = Math.max(1, Math.min(3, SeedQueue.config.pregenChunkRadius));
             original.call(instance, level, (Runnable) () -> {

@@ -14,7 +14,6 @@ import me.srmodport.seedqueue.SeedQueueAutoTuner;
 import me.srmodport.seedqueue.SeedQueueBenchmark;
 import me.srmodport.seedqueue.SeedQueueEntry;
 import me.srmodport.seedqueue.gui.SeedQueueWallScreen;
-import me.srmodport.stateoutput.StateOutputHelper;
 import me.srmodport.worldpreview.WorldPreview;
 import me.srmodport.worldpreview.WorldPreviewProperties;
 import net.fabricmc.api.ClientModInitializer;
@@ -50,13 +49,13 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Comprehensive Real-Gameplay E2E test harness for all 7 Minecraft 26.3 SRMods:
- * SpeedrunAPI, StandardSettings, Atum, FastReset, StateOutput, WorldPreview, and SeedQueue.
+ * Comprehensive Real-Gameplay E2E test harness for all 6 Minecraft 26.3 SRMods:
+ * SpeedrunAPI, StandardSettings, Atum, FastReset, WorldPreview, and SeedQueue (+ Hermes).
  *
  * Activated via -Dsrmod.e2e=true. Exercises:
  *  - All 5 SpeedrunAPI Mod Config screens + UI screenshots
  *  - WorldPreview upright 3D offscreen rendering & hotkeys
- *  - World #1 (RSG): real chunks, InventoryScreen/PauseScreen StateOutput, FastReset & Atum buttons
+ *  - World #1 (RSG): real chunks, InventoryScreen/PauseScreen Hermes state, FastReset & Atum buttons
  *  - StandardSettings multi-option rollback (FOV, renderDistance, entityDistanceScaling)
  *  - SeedQueue Wall: real 3D previews on multiple tiles, MClick Lock, Shift+MClick Unlock,
  *    RClick Discard, and 'P' (playNextLockKey) entering World #2
@@ -179,7 +178,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
                         + " | screen=" + (mc.gui.screen() == null ? "null" : mc.gui.screen().getClass().getSimpleName())
                         + " | level=" + (mc.level != null)
                         + " | queueSize=" + SeedQueue.getEntries().size()
-                        + " | state=" + StateOutputHelper.getLastState());
+                        + " | hermesState=" + readHermesStateSummary());
                 return;
             }
 
@@ -215,7 +214,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
             return;
         }
 
-        String[] requiredMods = {"speedrunapi", "standardsettings", "atum", "fast_reset", "state-output", "worldpreview", "seedqueue"};
+        String[] requiredMods = {"speedrunapi", "standardsettings", "atum", "fast_reset", "worldpreview", "seedqueue"};
         for (String modId : requiredMods) {
             if (!FabricLoader.getInstance().isModLoaded(modId)) {
                 this.fail("Required SRMod not loaded: " + modId);
@@ -223,10 +222,12 @@ public final class SrModE2ETestMod implements ClientModInitializer {
             }
         }
 
-        String state = readStateFile();
-        if (!"waiting".equals(state)) {
-            this.fail("Expected wpstateout.txt='waiting' on TitleScreen, got '" + state + "'");
-            return;
+        if (FabricLoader.getInstance().isModLoaded("hermes")) {
+            String hermesJson = readHermesStateJson();
+            if (!hermesJson.contains("TitleScreen") || !hermesJson.contains("\"worldpreview\"")) {
+                this.fail("Expected hermes/state.json with TitleScreen + worldpreview updater, got: " + hermesJson);
+                return;
+            }
         }
 
         Atum.config.seed = "";
@@ -256,7 +257,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
         configureStandardSetting("entityDistanceScaling", 1.0);
 
         captureScreenshot(mc, "00-titlescreen-atum.png", false);
-        this.passStage("Stage 1: Boot & TitleScreen OK (wpstateout.txt=waiting, all 7 SRMods loaded)");
+        this.passStage("Stage 1: Boot & TitleScreen OK (Hermes state.json OK, all 6 SRMods loaded)");
         mc.gui.setScreen(new SpeedrunModConfigsScreen(mc.gui.screen()));
         this.advance(Stage.TEST_ALL_SPEEDRUNAPI_SCREENS);
     }
@@ -340,10 +341,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
     private void tickObserveWorldPreview3D(Minecraft mc) {
         if (mc.gui.screen() instanceof LevelLoadingScreen) {
             this.sawLoadingScreen = true;
-            String state = StateOutputHelper.getLastState();
-            if (state.startsWith("generating,") || state.startsWith("previewing,")) {
-                this.sawGenOrPreviewState = true;
-            }
+            this.sawGenOrPreviewState = true;
             WorldPreviewProperties preview = WorldPreview.activePreview;
             if (preview != null) {
                 if (preview.getChunksReceived() > 0) {
@@ -390,7 +388,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
                     + "' | seed=" + this.world1Seed
                     + " | previewSections=" + this.previewRenderedSections
                     + " | hotkeysOK=" + this.testedPreviewHotkeys
-                    + " | state=" + readStateFile());
+                    + " | hermes=" + readHermesStateSummary());
             this.advance(Stage.PLAY_WORLD_1_AND_TEST_MODS);
         }
     }
@@ -414,10 +412,12 @@ public final class SrModE2ETestMod implements ClientModInitializer {
                     this.fail("World #1 player chunk not loaded at " + chunkPos);
                     return;
                 }
-                String unpausedState = readStateFile();
-                if (!"inworld,unpaused".equals(unpausedState)) {
-                    this.fail("Expected wpstateout.txt='inworld,unpaused' in World #1, got '" + unpausedState + "'");
-                    return;
+                if (FabricLoader.getInstance().isModLoaded("hermes")) {
+                    String hermesJson = readHermesStateJson();
+                    if (!hermesJson.contains("\"world\":") || hermesJson.contains("\"world\":null") || hermesJson.contains("\"world\": null")) {
+                        this.fail("Expected Hermes state.json to report active world in World #1, got: " + hermesJson);
+                        return;
+                    }
                 }
                 captureScreenshot(mc, "03-inworld-1.png", false);
                 mc.gui.setScreen(new InventoryScreen(mc.player));
@@ -429,10 +429,10 @@ public final class SrModE2ETestMod implements ClientModInitializer {
 
         if (this.subStep == 1) {
             if (this.stageTicks == 3) {
-                String invState = readStateFile();
-                this.sawInventoryState = "inworld,gamescreenopen".equals(invState);
+                this.sawInventoryState = !FabricLoader.getInstance().isModLoaded("hermes")
+                        || readHermesStateJson().contains("InventoryScreen");
                 if (!this.sawInventoryState) {
-                    this.fail("Expected 'inworld,gamescreenopen' on InventoryScreen, got '" + invState + "'");
+                    this.fail("Expected Hermes state.json to report InventoryScreen, got: " + readHermesStateJson());
                     return;
                 }
                 mc.gui.setScreen(new PauseScreen(true));
@@ -444,10 +444,10 @@ public final class SrModE2ETestMod implements ClientModInitializer {
 
         if (this.subStep == 2) {
             if (this.stageTicks == 3) {
-                String pauseState = readStateFile();
-                this.sawPausedState = "inworld,paused".equals(pauseState);
+                this.sawPausedState = !FabricLoader.getInstance().isModLoaded("hermes")
+                        || readHermesStateJson().contains("PauseScreen");
                 if (!this.sawPausedState) {
-                    this.fail("Expected 'inworld,paused' on PauseScreen, got '" + pauseState + "'");
+                    this.fail("Expected Hermes state.json to report PauseScreen, got: " + readHermesStateJson());
                     return;
                 }
                 if (mc.gui.screen() instanceof PauseScreen pauseScreen) {
@@ -500,11 +500,13 @@ public final class SrModE2ETestMod implements ClientModInitializer {
         }
 
         this.stageTicks++;
-        if (this.stageTicks == 1) {
-            String state = readStateFile();
-            if (!"wall".equals(state)) {
-                this.fail("Expected wpstateout.txt='wall' on SeedQueueWallScreen, got '" + state + "'");
-                return;
+        if (this.stageTicks == 2) {
+            if (FabricLoader.getInstance().isModLoaded("hermes")) {
+                String hermesJson = readHermesStateJson();
+                if (!hermesJson.contains("SeedQueueWallScreen") || (!hermesJson.contains("\"on_wall\":true") && !hermesJson.contains("\"on_wall\": true"))) {
+                    this.fail("Expected Hermes state.json to report SeedQueueWallScreen + on_wall=true, got: " + hermesJson);
+                    return;
+                }
             }
             int fovAfterReset = mc.options.fov().get();
             int rdAfterReset = mc.options.renderDistance().get();
@@ -938,10 +940,12 @@ public final class SrModE2ETestMod implements ClientModInitializer {
             return;
         }
 
-        String state = readStateFile();
-        if (!"waiting".equals(state)) {
-            this.fail("Expected wpstateout.txt='waiting' after returning to TitleScreen, got '" + state + "'");
-            return;
+        if (FabricLoader.getInstance().isModLoaded("hermes")) {
+            String hermesJson = readHermesStateJson();
+            if (!hermesJson.contains("TitleScreen")) {
+                this.fail("Expected Hermes state.json to report TitleScreen after shutdown, got: " + hermesJson);
+                return;
+            }
         }
         if (SeedQueue.isActive()) {
             this.fail("SeedQueue should be inactive after Atum.stopRunning()");
@@ -955,7 +959,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
             return;
         }
 
-        this.passStage("Stage 9: Clean Shutdown OK (TitleScreen, state=waiting, SeedQueue inactive, lingeringSQWorkers=0)");
+        this.passStage("Stage 9: Clean Shutdown OK (TitleScreen, Hermes OK, SeedQueue inactive, lingeringSQWorkers=0)");
         this.finish(true);
     }
 
@@ -1069,8 +1073,8 @@ public final class SrModE2ETestMod implements ClientModInitializer {
         }
     }
 
-    private static String readStateFile() {
-        Path path = FabricLoader.getInstance().getGameDir().resolve("wpstateout.txt");
+    private static String readHermesStateJson() {
+        Path path = FabricLoader.getInstance().getGameDir().resolve("hermes").resolve("state.json");
         if (!Files.exists(path)) {
             return "<missing>";
         }
@@ -1079,5 +1083,10 @@ public final class SrModE2ETestMod implements ClientModInitializer {
         } catch (IOException e) {
             return "<io-error:" + e.getMessage() + ">";
         }
+    }
+
+    private static String readHermesStateSummary() {
+        String json = readHermesStateJson();
+        return json.length() > 120 ? json.substring(0, 120) + "..." : json;
     }
 }

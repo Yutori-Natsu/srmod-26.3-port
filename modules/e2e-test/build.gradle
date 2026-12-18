@@ -61,7 +61,6 @@ dependencies {
 	add(srmodScope, project(':modules:standardsettings'))
 	add(srmodScope, project(':modules:atum'))
 	add(srmodScope, project(':modules:fast-reset'))
-	add(srmodScope, project(':modules:state-output'))
 	add(srmodScope, project(':modules:worldpreview'))
 	add(srmodScope, project(':modules:seedqueue'))
 

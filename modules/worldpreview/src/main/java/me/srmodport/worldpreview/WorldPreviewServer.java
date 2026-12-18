@@ -10,6 +10,9 @@ public interface WorldPreviewServer {
     void worldpreview$setProperties(@Nullable WorldPreviewProperties properties);
 
     @Nullable
+    Vec3 worldpreview$peekPrecomputedSpawnPos();
+
+    @Nullable
     Vec3 worldpreview$consumePrecomputedSpawnPos();
 
     void worldpreview$setPrecomputedSpawnPos(@Nullable Vec3 pos);

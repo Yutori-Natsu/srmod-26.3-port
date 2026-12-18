@@ -13,17 +13,15 @@ import java.util.function.BiConsumer;
 /**
  * Optional, reflection-safe integration with Hermes (matching official SeedQueue's
  * {@code seedqueue_create}/{@code seedqueue_lock}/{@code seedqueue_discard} WorldLog events
- * plus {@code hermes/state.json} Wall/queue status) and optional fallback for legacy {@code state-output}.
+ * plus {@code hermes/state.json} Wall/queue status).
  */
 public final class HermesCompat {
     private static final boolean HAS_HERMES = FabricLoader.getInstance().isModLoaded("hermes");
-    private static final boolean HAS_LEGACY_STATE_OUTPUT = FabricLoader.getInstance().isModLoaded("state-output");
 
     private static volatile boolean initialized;
     private static Method hermesGetSavePath;
     private static Method hermesWriteToWorldLog;
     private static Method hermesInstanceStateUpdate;
-    private static Method legacyOutputState;
 
     private HermesCompat() {
     }
@@ -75,15 +73,6 @@ public final class HermesCompat {
                 SeedQueue.LOGGER.warn("Failed to bind Hermes API for SeedQueue", t);
             }
         }
-
-        if (HAS_LEGACY_STATE_OUTPUT) {
-            try {
-                Class<?> helperClass = Class.forName("me.srmodport.stateoutput.StateOutputHelper");
-                legacyOutputState = helperClass.getMethod("outputState", String.class);
-            } catch (Throwable t) {
-                SeedQueue.LOGGER.debug("Failed to bind optional legacy StateOutputHelper", t);
-            }
-        }
     }
 
     public static void writeToWorldLog(MinecraftServer server, String type, long time) {
@@ -106,12 +95,6 @@ public final class HermesCompat {
     }
 
     public static void notifyWallOpened() {
-        if (legacyOutputState != null) {
-            try {
-                legacyOutputState.invoke(null, "wall");
-            } catch (Throwable ignored) {
-            }
-        }
         updateHermesClientState();
     }
 

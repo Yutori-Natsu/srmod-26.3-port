@@ -210,11 +210,19 @@ public final class WorldPreview implements ClientModInitializer {
         int radius = Math.min(8, Math.max(3, Minecraft.getInstance().options.getEffectiveRenderDistance()));
 
         WorldPreviewProperties props = new WorldPreviewProperties(overworld, spawnPos, respawnData.yaw(), respawnData.pitch(), radius);
-        // Enqueue any chunks already generated to FULL during setInitialSpawn() before prepareLevels() began.
-        flushGeneratedChunks(overworld, props, 1);
         if (server instanceof WorldPreviewServer wpServer) {
             wpServer.worldpreview$setProperties(props);
+            // Precompute exact PlayerSpawnFinder spawn BEFORE SeedQueue's addTicketAndLoadWithRadius runs
+            // so the 3x3/5x5 pregen ring is centered on the ACTUAL player spawn chunk (not worldSpawnChunk,
+            // which sits at local (0,0) and otherwise leaves the player on the edge of the 3x3 staring into void!).
+            Vec3 exactSpawn = precomputePlayerSpawn(overworld, props);
+            if (exactSpawn != null) {
+                wpServer.worldpreview$setPrecomputedSpawnPos(exactSpawn);
+                props.setExactSpawnPos(exactSpawn);
+            }
         }
+        // Enqueue any chunks already generated to FULL during setInitialSpawn() / findSpawn().
+        flushGeneratedChunks(overworld, props, 1);
 
         Consumer<WorldPreviewProperties> consumer = externalPropertiesConsumer;
         if (consumer != null) {

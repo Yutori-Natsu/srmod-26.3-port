@@ -8,17 +8,14 @@ import java.lang.reflect.Method;
 import java.util.function.BiConsumer;
 
 /**
- * Optional, reflection-safe integration with Hermes (modern successor to StateOutput on 26.2+)
- * and optional fallback bridge to legacy {@code state-output} if installed.
+ * Optional, reflection-safe integration with Hermes (modern successor to StateOutput on 26.2+).
  */
 public final class WorldPreviewHermesCompat {
     private static final boolean HAS_HERMES = FabricLoader.getInstance().isModLoaded("hermes");
-    private static final boolean HAS_LEGACY_STATE_OUTPUT = FabricLoader.getInstance().isModLoaded("state-output");
 
     private static boolean initialized;
     private static boolean lastPreviewing;
     private static Method hermesInstanceStateUpdate;
-    private static Method legacySetPreviewing;
 
     private WorldPreviewHermesCompat() {
     }
@@ -47,24 +44,9 @@ public final class WorldPreviewHermesCompat {
                 WorldPreview.LOGGER.warn("Failed to bind Hermes API for WorldPreview", t);
             }
         }
-
-        if (HAS_LEGACY_STATE_OUTPUT) {
-            try {
-                Class<?> helperClass = Class.forName("me.srmodport.stateoutput.StateOutputHelper");
-                legacySetPreviewing = helperClass.getMethod("setPreviewingOverride", boolean.class);
-            } catch (Throwable t) {
-                WorldPreview.LOGGER.debug("Failed to bind optional legacy StateOutputHelper", t);
-            }
-        }
     }
 
     public static void notifyPreviewStateChanged(boolean previewing) {
-        if (legacySetPreviewing != null) {
-            try {
-                legacySetPreviewing.invoke(null, previewing);
-            } catch (Throwable ignored) {
-            }
-        }
         if (previewing != lastPreviewing) {
             lastPreviewing = previewing;
             if (hermesInstanceStateUpdate != null) {

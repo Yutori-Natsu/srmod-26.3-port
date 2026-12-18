@@ -47,6 +47,12 @@ public abstract class LevelLoadingScreenMixin extends Screen {
     @Unique
     private boolean worldpreview$showMenu = true;
 
+    @Unique
+    private int worldpreview$menuWidth = -1;
+
+    @Unique
+    private int worldpreview$menuHeight = -1;
+
     protected LevelLoadingScreenMixin(Component title) {
         super(title);
     }
@@ -66,10 +72,23 @@ public abstract class LevelLoadingScreenMixin extends Screen {
         }
     }
 
-    @Override
-    protected void init() {
-        super.init();
+    /**
+     * Lazily creates/rebuilds the 1.16.1-style Pause Menu buttons without overriding {@code Screen#init},
+     * avoiding overwrite conflicts with SpeedRunIGT's {@code DownloadingTerrainScreenMixin#init}.
+     */
+    @Unique
+    private void worldpreview$ensureMenuButtons() {
+        if (!this.worldpreview$menuButtons.isEmpty()
+                && this.worldpreview$menuWidth == this.width
+                && this.worldpreview$menuHeight == this.height) {
+            return;
+        }
+        for (Button old : this.worldpreview$menuButtons) {
+            this.removeWidget(old);
+        }
         this.worldpreview$menuButtons.clear();
+        this.worldpreview$menuWidth = this.width;
+        this.worldpreview$menuHeight = this.height;
 
         int centerX = this.width / 2;
         int topY = this.height / 4 + 24 - 16;
@@ -88,12 +107,20 @@ public abstract class LevelLoadingScreenMixin extends Screen {
                 Button.builder(Component.translatable("gui.stats"), btn -> {})
                         .bounds(centerX + 4, topY + 24, 98, 20).build()
         );
+        Button feedback = this.addRenderableWidget(
+                Button.builder(Component.translatable("menu.sendFeedback"), btn -> {})
+                        .bounds(centerX - 102, topY + 48, 98, 20).build()
+        );
+        Button reportBugs = this.addRenderableWidget(
+                Button.builder(Component.translatable("menu.reportBugs"), btn -> {})
+                        .bounds(centerX + 4, topY + 48, 98, 20).build()
+        );
         Button options = this.addRenderableWidget(
                 Button.builder(Component.translatable("menu.options"), btn -> {})
                         .bounds(centerX - 102, topY + 72, 98, 20).build()
         );
-        Button shareToLan = this.addRenderableWidget(
-                Button.builder(Component.translatable("menu.shareToLan"), btn -> {})
+        Button worldOptions = this.addRenderableWidget(
+                Button.builder(Component.translatable("options.worldOptions.button"), btn -> {})
                         .bounds(centerX + 4, topY + 72, 98, 20).build()
         );
         Button saveAndQuit = this.addRenderableWidget(
@@ -108,10 +135,11 @@ public abstract class LevelLoadingScreenMixin extends Screen {
         this.worldpreview$menuButtons.add(backToGame);
         this.worldpreview$menuButtons.add(advancements);
         this.worldpreview$menuButtons.add(stats);
+        this.worldpreview$menuButtons.add(feedback);
+        this.worldpreview$menuButtons.add(reportBugs);
         this.worldpreview$menuButtons.add(options);
-        this.worldpreview$menuButtons.add(shareToLan);
+        this.worldpreview$menuButtons.add(worldOptions);
         this.worldpreview$menuButtons.add(saveAndQuit);
-        this.worldpreview$updateMenuVisibility(this.worldpreview$isPreviewActive() && this.worldpreview$showMenu);
     }
 
     @Override
@@ -163,6 +191,7 @@ public abstract class LevelLoadingScreenMixin extends Screen {
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void worldpreview$syncMenuButtonsBeforeRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+        this.worldpreview$ensureMenuButtons();
         boolean show = this.worldpreview$isPreviewActive() && this.worldpreview$showMenu;
         this.worldpreview$updateMenuVisibility(show);
     }
