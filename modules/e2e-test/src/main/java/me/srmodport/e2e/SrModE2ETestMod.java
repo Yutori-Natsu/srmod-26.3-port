@@ -79,6 +79,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
         PLAY_WORLD_2_AND_DIRECT_SWITCH_TO_WORLD_3,
         PLAY_WORLD_3_AND_CLICK_FASTRESET_BUTTON,
         TEST_ATUM_SSG_WORLD_4,
+        TEST_CREATIVE_SKIPS_STDSETTINGS,
         TEST_EARLY_ATUM_ABORT_TO_SQ_WALL,
         WAIT_FINAL_TITLE_SCREEN,
         DONE
@@ -128,6 +129,9 @@ public final class SrModE2ETestMod implements ClientModInitializer {
     private boolean launchedSsg;
     private String world4Id;
     private long world4Seed;
+
+    // Creative world StandardSettings skip
+    private boolean launchedCreative;
 
     // Early Atum abort -> SeedQueue Wall
     private boolean earlyAbortLaunched;
@@ -224,6 +228,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
                 case PLAY_WORLD_2_AND_DIRECT_SWITCH_TO_WORLD_3 -> this.tickPlayWorld2AndSwitch(mc);
                 case PLAY_WORLD_3_AND_CLICK_FASTRESET_BUTTON -> this.tickPlayWorld3AndFastReset(mc);
                 case TEST_ATUM_SSG_WORLD_4 -> this.tickAtumSsgWorld4(mc);
+                case TEST_CREATIVE_SKIPS_STDSETTINGS -> this.tickCreativeSkipsStdSettings(mc);
                 case TEST_EARLY_ATUM_ABORT_TO_SQ_WALL -> this.tickEarlyAtumAbortToWall(mc);
                 case WAIT_FINAL_TITLE_SCREEN -> this.tickWaitFinalTitleScreen(mc);
                 case DONE -> {}
@@ -958,6 +963,82 @@ public final class SrModE2ETestMod implements ClientModInitializer {
             this.passStage("Stage 8: Atum SSG Mode OK ('" + this.world4Id + "', exact seed=" + this.world4Seed + " == " + SSG_TEST_SEED + ")");
             Atum.config.seed = "";
             Atum.stopRunning();
+            FastReset.fastReset(server);
+            mc.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+            this.advance(Stage.TEST_CREATIVE_SKIPS_STDSETTINGS);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void setOnWorldJoinSetting(String id, Integer value, boolean enabled) {
+        if (StandardSettings.config != null) {
+            for (StandardSetting<?> setting : StandardSettings.config.standardSettingsOnWorldJoin) {
+                if (id.equals(setting.getID())) {
+                    if (value != null) {
+                        ((StandardSetting<Integer>) setting).set(value);
+                    }
+                    setting.setEnabled(enabled);
+                    return;
+                }
+            }
+        }
+    }
+
+    private void tickCreativeSkipsStdSettings(Minecraft mc) {
+        if (!this.launchedCreative) {
+            if (!(mc.gui.screen() instanceof TitleScreen)) {
+                return;
+            }
+            this.stageTicks++;
+            if (this.stageTicks < 5) {
+                return;
+            }
+            // Set sentinel FOV=103 and enable fovOnWorldJoin=85 (while standard fov=90);
+            // creating a Creative world must skip BOTH StandardSettings.reset() and onWorldJoin()!
+            mc.options.fov().set(103);
+            setOnWorldJoinSetting("fovOnWorldJoin", 85, true);
+            this.launchedCreative = true;
+            this.stageTicks = 0;
+
+            String levelName = "Creative E2E " + System.currentTimeMillis();
+            net.minecraft.world.level.LevelSettings.DifficultySettings diffSettings =
+                    new net.minecraft.world.level.LevelSettings.DifficultySettings(net.minecraft.world.Difficulty.PEACEFUL, false, false);
+            net.minecraft.world.level.LevelSettings levelSettings = new net.minecraft.world.level.LevelSettings(
+                    levelName,
+                    net.minecraft.world.level.GameType.CREATIVE,
+                    diffSettings,
+                    true,
+                    net.minecraft.world.level.WorldDataConfiguration.DEFAULT
+            );
+            net.minecraft.world.level.levelgen.WorldOptions worldOptions =
+                    new net.minecraft.world.level.levelgen.WorldOptions(SSG_TEST_SEED, false, false);
+            mc.createWorldOpenFlows().createFreshLevel(
+                    levelName,
+                    levelSettings,
+                    worldOptions,
+                    net.minecraft.world.level.levelgen.presets.WorldPresets::createNormalWorldDimensions,
+                    mc.gui.screen()
+            );
+            return;
+        }
+
+        if (mc.level == null || mc.player == null || mc.gui.screen() != null) {
+            return;
+        }
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || server.overworld() == null) {
+            return;
+        }
+
+        this.stageTicks++;
+        if (this.stageTicks == 10) {
+            int fov = mc.options.fov().get();
+            setOnWorldJoinSetting("fovOnWorldJoin", null, false);
+            if (fov != 103) {
+                this.fail("StandardSettings erroneously overrode FOV for a new Creative world! Expected 103, got " + fov);
+                return;
+            }
+            this.passStage("Stage 8A: New Creative World skipped StandardSettings reset & onWorldJoin OK (FOV stayed 103)");
             FastReset.fastReset(server);
             mc.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
             this.advance(Stage.TEST_EARLY_ATUM_ABORT_TO_SQ_WALL);

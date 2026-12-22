@@ -14,11 +14,13 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.WorldStem;
 import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -37,6 +39,14 @@ public abstract class MinecraftMixin {
     @Shadow
     public abstract void pauseGame(boolean suppressPauseMenuIfWeReallyArePausing);
 
+    @Unique
+    private static boolean standardsettings$isCreativeWorld(WorldStem worldStem) {
+        return worldStem != null
+                && worldStem.worldDataAndGenSettings() != null
+                && worldStem.worldDataAndGenSettings().data() != null
+                && worldStem.worldDataAndGenSettings().data().getGameType() == GameType.CREATIVE;
+    }
+
     @Inject(
             method = "doWorldLoad",
             at = @At("HEAD")
@@ -46,9 +56,13 @@ public abstract class MinecraftMixin {
             return;
         }
         if (newWorld) {
-            StandardSettings.createCache();
-            if (StandardSettings.isEnabled()) {
-                StandardSettings.reset();
+            if (standardsettings$isCreativeWorld(worldStem)) {
+                StandardSettings.LOGGER.info("Skipping StandardSettings reset for new Creative world '{}'", session.getLevelId());
+            } else {
+                StandardSettings.createCache();
+                if (StandardSettings.isEnabled()) {
+                    StandardSettings.reset();
+                }
             }
         } else {
             StandardSettings.loadCache(session.getLevelId());
@@ -64,10 +78,11 @@ public abstract class MinecraftMixin {
     private LevelLoadingScreen setupOnWorldJoin(
             LevelLoadingScreen original,
             @Local(argsOnly = true) boolean newWorld,
-            @Local(argsOnly = true) LevelStorageSource.LevelStorageAccess session) {
+            @Local(argsOnly = true) LevelStorageSource.LevelStorageAccess session,
+            @Local(argsOnly = true) WorldStem worldStem) {
         LevelLoadingScreenEx tracker = (LevelLoadingScreenEx) original;
         tracker.standardsettings$setLevelId(session.getLevelId());
-        tracker.standardsettings$setNewWorld(newWorld);
+        tracker.standardsettings$setNewWorld(newWorld && !standardsettings$isCreativeWorld(worldStem));
         return original;
     }
 
