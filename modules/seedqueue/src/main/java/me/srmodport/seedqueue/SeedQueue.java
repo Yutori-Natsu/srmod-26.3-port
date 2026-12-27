@@ -92,6 +92,14 @@ public final class SeedQueue implements ClientModInitializer {
             }
         });
 
+        // Skip expensive chunk packet serialization for queued servers when chunkmapOnly mode is enabled
+        WorldPreview.setChunkCapturePredicate(server -> {
+            if (server instanceof SQMinecraftServer sqServer && sqServer.seedQueue$inQueue()) {
+                return !config.chunkmapOnly;
+            }
+            return true;
+        });
+
         // Drive Wall 3D previews cleanly during GameRenderer#extract BEFORE GUI extraction
         WorldPreview.setPreGuiRenderHook(SeedQueueWallScreen::renderPreviewsPreGui);
     }
@@ -254,8 +262,36 @@ public final class SeedQueue implements ClientModInitializer {
         ping();
     }
 
+    public static void discardAll(List<SeedQueueEntry> entries) {
+        if (entries.isEmpty()) {
+            return;
+        }
+        for (SeedQueueEntry entry : entries) {
+            entry.discard();
+        }
+        synchronized (LOCK) {
+            SEED_QUEUE.removeAll(entries);
+        }
+        ping();
+    }
+
     public static Optional<SeedQueueEntry> getEntryMatching(Predicate<SeedQueueEntry> predicate) {
         for (SeedQueueEntry entry : SEED_QUEUE) {
+            if (predicate.test(entry)) {
+                return Optional.of(entry);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Scans from the back (newest / off-wall) of the queue toward the front so pause throttling
+     * suspends newest background worlds first and lets front/visible wall worlds finish first.
+     */
+    public static Optional<SeedQueueEntry> getLastEntryMatching(Predicate<SeedQueueEntry> predicate) {
+        List<SeedQueueEntry> snapshot = new ArrayList<>(SEED_QUEUE);
+        for (int i = snapshot.size() - 1; i >= 0; i--) {
+            SeedQueueEntry entry = snapshot.get(i);
             if (predicate.test(entry)) {
                 return Optional.of(entry);
             }
@@ -316,7 +352,7 @@ public final class SeedQueue implements ClientModInitializer {
     private static long getGeneratingCount(boolean treatScheduledAsPaused) {
         long count = 0;
         for (SeedQueueEntry entry : SEED_QUEUE) {
-            if (!(entry.isPaused() || (treatScheduledAsPaused && entry.isScheduledToPause()))) {
+            if (!(entry.isPaused() || entry.isReady() || (treatScheduledAsPaused && entry.isScheduledToPause()))) {
                 count++;
             }
         }

@@ -612,9 +612,20 @@ public final class SrModE2ETestMod implements ClientModInitializer {
 
         // Wait 18 ticks after both tiles have compiled 3D sections so ground & trees finish compiling & fading in
         if (this.wallReadyTicks >= 18) {
+            int readyPausedCount = 0;
+            for (SeedQueueEntry e : entries) {
+                if (e.isReady()) {
+                    if (!e.isPaused()) {
+                        this.fail("Ready SeedQueueEntry '" + e.getStorageAccess().getLevelId()
+                                + "' was NOT paused! Background server would waste CPU ticking at 20 TPS.");
+                        return;
+                    }
+                    readyPausedCount++;
+                }
+            }
             captureScreenshot(mc, "04-seedqueue-wall-3d.png", true);
             this.passStage("Stage 4: FastReset -> Wall 3D Previews OK | state=wall | StandardSettings rolled back FOV 110->90, RD 8->6, EDS 1.5->1.0 | readyWith3D="
-                    + readyWith3D + " | totalTileSections=" + totalTileSections);
+                    + readyWith3D + " | readyPaused=" + readyPausedCount + " | totalTileSections=" + totalTileSections);
             this.advance(Stage.TEST_WALL_INTERACTIONS_AND_ENTER_WORLD_2);
         }
     }
@@ -646,11 +657,12 @@ public final class SrModE2ETestMod implements ClientModInitializer {
 
         if (this.subStep == 0) {
             List<SeedQueueEntry> entries = SeedQueue.getEntries();
-            if (entries.size() < 2) {
+            if (entries.size() < 3) {
                 return;
             }
             SeedQueueEntry tile0 = entries.get(0);
             SeedQueueEntry tile1 = entries.get(1);
+            SeedQueueEntry offWallBuffer = entries.get(2);
             if (!tile0.isReady()) {
                 return;
             }
@@ -681,10 +693,31 @@ public final class SrModE2ETestMod implements ClientModInitializer {
                 return;
             }
 
-            // 4. Real Right-Click on Tile 1 -> Discard via FastReset
-            wall.mouseClicked(new MouseButtonEvent(tile1X, tile1Y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_RIGHT, 0)), false);
+            // 4. Verify Reset All ('R') only discards visible wall tiles and preserves off-wall buffer seeds!
+            int savedRows = SeedQueue.config.wallRows;
+            int savedCols = SeedQueue.config.wallColumns;
+            SeedQueue.config.wallRows = 1;
+            SeedQueue.config.wallColumns = 2;
+            wall.keyPressed(new KeyEvent(InputConstants.KEY_R, 0, 0));
+            SeedQueue.config.wallRows = savedRows;
+            SeedQueue.config.wallColumns = savedCols;
+            if (tile0.isDiscarded()) {
+                this.fail("Reset All ('R') erroneously discarded locked tile 0!");
+                return;
+            }
             if (!tile1.isDiscarded()) {
-                this.fail("Real Right-Click failed to discard tile 1");
+                this.fail("Reset All ('R') failed to discard visible unlocked tile 1!");
+                return;
+            }
+            if (offWallBuffer.isDiscarded()) {
+                this.fail("Reset All ('R') wasted off-wall buffer seed '" + offWallBuffer.getStorageAccess().getLevelId() + "'!");
+                return;
+            }
+
+            // 4a. Real Right-Click on Tile 1 (now occupied by offWallBuffer) -> Discard via FastReset
+            wall.mouseClicked(new MouseButtonEvent(tile1X, tile1Y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_RIGHT, 0)), false);
+            if (!offWallBuffer.isDiscarded()) {
+                this.fail("Real Right-Click failed to discard shifted buffer entry on tile 1");
                 return;
             }
 

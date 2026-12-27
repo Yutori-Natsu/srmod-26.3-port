@@ -209,7 +209,6 @@ public final class SeedQueueEntry {
             this.discarded = true;
             HermesCompat.writeToWorldLog(this.server, "seedqueue_discard", System.currentTimeMillis());
             FastReset.fastReset(this.server);
-            this.unpause();
             WorldPreviewProperties preview = this.getPreviewProperties();
             if (preview != null) {
                 preview.kill();
@@ -217,6 +216,7 @@ public final class SeedQueueEntry {
             } else {
                 this.server.halt(false);
             }
+            this.unpause();
         }
     }
 }

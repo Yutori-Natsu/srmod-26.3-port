@@ -13,7 +13,7 @@ import java.util.Deque;
  */
 public final class PreviewTargetPool {
     private static final Deque<TextureTarget> POOL = new ArrayDeque<>();
-    private static final int MAX_POOLED = 16;
+    private static final int MAX_POOLED = 24;
 
     private PreviewTargetPool() {
     }

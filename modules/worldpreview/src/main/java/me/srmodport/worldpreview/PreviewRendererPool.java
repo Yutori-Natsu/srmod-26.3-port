@@ -16,7 +16,7 @@ import java.util.Deque;
  * Must only be accessed from the render thread.
  */
 public final class PreviewRendererPool {
-    private static final int MAX_POOLED = 12;
+    private static final int MAX_POOLED = 24;
     private static final Deque<PooledRenderer> POOL = new ArrayDeque<>();
 
     public static final class PooledRenderer {

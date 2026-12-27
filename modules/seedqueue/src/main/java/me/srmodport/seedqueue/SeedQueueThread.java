@@ -78,9 +78,10 @@ public final class SeedQueueThread extends Thread {
     }
 
     private void pauseSeedQueueEntry() {
-        Optional<SeedQueueEntry> entry = SeedQueue.getEntryMatching(e -> !e.isLocked() && e.canPause());
+        // Pause from the back (newest / off-wall) first so front visible wall seeds finish uninterrupted.
+        Optional<SeedQueueEntry> entry = SeedQueue.getLastEntryMatching(e -> !e.isLocked() && !e.isReady() && e.canPause());
         if (entry.isEmpty()) {
-            entry = SeedQueue.getEntryMatching(SeedQueueEntry::canPause);
+            entry = SeedQueue.getLastEntryMatching(e -> !e.isReady() && e.canPause());
         }
         entry.ifPresent(SeedQueueEntry::schedulePause);
     }

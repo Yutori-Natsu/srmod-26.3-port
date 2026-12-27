@@ -63,6 +63,12 @@ public abstract class MinecraftServerMixin implements SQMinecraftServer {
     private KeyPair keyPair;
 
     @Shadow
+    private volatile boolean isReady;
+
+    @Shadow
+    public abstract boolean isRunning();
+
+    @Shadow
     public abstract Iterable<ServerLevel> getAllLevels();
 
     @Unique
@@ -199,9 +205,18 @@ public abstract class MinecraftServerMixin implements SQMinecraftServer {
         if (!this.seedQueue$inQueue()) {
             return;
         }
+        if (!this.isRunning() || this.seedQueue$isDiscarded()) {
+            this.seedQueue$entry = null;
+            return;
+        }
+        // In MC 26.3, vanilla only sets isReady = true at the end of tick 1 (after runServer's loop starts).
+        // Mark isReady = true immediately after initServer() so entry.isReady() is true, seedQueue$tryPausingServer()
+        // actually suspends this server thread at 0% CPU and 0 ticks (instead of running 20 TPS in the background!),
+        // and SeedQueue.getGeneratingCount() frees this concurrency slot for the next world immediately.
+        this.isReady = true;
         SeedQueue.LOGGER.info("SeedQueue world ready: {}", this.storageSource.getLevelId());
         this.seedQueue$tryPausingServer();
-        if (!this.seedQueue$isDiscarded()) {
+        if (!this.seedQueue$isDiscarded() && this.isRunning()) {
             for (ServerLevel level : this.getAllLevels()) {
                 if (level != null) {
                     level.noSave = false;
@@ -264,7 +279,9 @@ public abstract class MinecraftServerMixin implements SQMinecraftServer {
             this.seedQueue$paused = true;
             this.seedQueue$pauseScheduled = false;
             SeedQueue.ping();
-            this.wait();
+            while (this.seedQueue$paused && this.seedQueue$shouldPause() && this.isRunning()) {
+                this.wait();
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {

@@ -41,6 +41,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Multi-instance-ready WorldPreview manager for Minecraft 26.3.
@@ -69,6 +70,13 @@ public final class WorldPreview implements ClientModInitializer {
      */
     @Nullable
     private static volatile Consumer<WorldPreviewProperties> externalPropertiesConsumer;
+
+    /**
+     * Optional hook for SeedQueue to skip chunk packet serialization for queued servers
+     * when chunkmapOnly mode is active.
+     */
+    @Nullable
+    private static volatile Predicate<MinecraftServer> chunkCapturePredicate;
 
     /**
      * Optional hook for SeedQueue to render multi-world Wall previews during GameRenderer#extract
@@ -122,6 +130,18 @@ public final class WorldPreview implements ClientModInitializer {
 
     public static void setExternalPropertiesConsumer(@Nullable Consumer<WorldPreviewProperties> consumer) {
         externalPropertiesConsumer = consumer;
+    }
+
+    public static void setChunkCapturePredicate(@Nullable Predicate<MinecraftServer> predicate) {
+        chunkCapturePredicate = predicate;
+    }
+
+    public static boolean shouldCaptureChunks(MinecraftServer server) {
+        if (!enabled) {
+            return false;
+        }
+        Predicate<MinecraftServer> predicate = chunkCapturePredicate;
+        return predicate == null || predicate.test(server);
     }
 
     public static void setPreGuiRenderHook(@Nullable Consumer<DeltaTracker> hook) {
@@ -310,6 +330,7 @@ public final class WorldPreview implements ClientModInitializer {
         int radius = Math.min(8, Math.max(3, Minecraft.getInstance().options.getEffectiveRenderDistance()));
 
         WorldPreviewProperties props = new WorldPreviewProperties(overworld, spawnPos, respawnData.yaw(), respawnData.pitch(), radius);
+        props.setCaptureChunks(shouldCaptureChunks(server));
         if (server instanceof WorldPreviewServer wpServer) {
             wpServer.worldpreview$setProperties(props);
             // Precompute exact PlayerSpawnFinder spawn BEFORE SeedQueue's addTicketAndLoadWithRadius runs
@@ -322,7 +343,9 @@ public final class WorldPreview implements ClientModInitializer {
             }
         }
         // Enqueue any chunks already generated to FULL during setInitialSpawn() / findSpawn().
-        flushGeneratedChunks(overworld, props, 1);
+        if (props.isCaptureChunks()) {
+            flushGeneratedChunks(overworld, props, 1);
+        }
 
         Consumer<WorldPreviewProperties> consumer = externalPropertiesConsumer;
         if (consumer != null) {
@@ -414,7 +437,7 @@ public final class WorldPreview implements ClientModInitializer {
      * gives WorldPreview all 9/25/49 generated chunks (critical for radius=1 previews!).
      */
     public static void flushGeneratedChunks(ServerLevel overworld, WorldPreviewProperties props, int scanRadius) {
-        if (overworld == null || props == null || props.isKilled()) {
+        if (overworld == null || props == null || props.isKilled() || !props.isCaptureChunks()) {
             return;
         }
         ChunkPos spawnChunk = ChunkPos.containing(props.getSpawnPos());

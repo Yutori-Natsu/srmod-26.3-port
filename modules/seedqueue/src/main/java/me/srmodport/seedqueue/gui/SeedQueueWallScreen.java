@@ -22,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.progress.ChunkLoadStatusView;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -92,7 +93,6 @@ public final class SeedQueueWallScreen extends Screen {
             int targetH = Math.max(90, mc.getWindow().getHeight() / rows);
 
             int previewStride = Math.max(1, SeedQueue.config.wallFPS / Math.max(1, SeedQueue.config.previewFPS));
-            boolean allowRedraw = (wall.frameCounter % previewStride) == 0;
 
             List<SeedQueueEntry> entries = SeedQueue.getEntries();
             int limit = Math.min(tileCount, entries.size());
@@ -102,10 +102,21 @@ public final class SeedQueueWallScreen extends Screen {
                 if (preview == null || preview.isKilled()) {
                     continue;
                 }
-                if (entry.isLocked() && SeedQueue.config.freezeLockedPreviews && preview.getRenderTarget() != null && !preview.needsRender()) {
+                TextureTarget existingTarget = preview.getRenderTarget();
+                boolean sizeMatches = existingTarget != null
+                        && existingTarget.width == targetW
+                        && existingTarget.height == targetH;
+                if (sizeMatches && !preview.needsRender()) {
+                    // Finished compiling all chunks at this tile size — skip renderOffscreen (0 CPU/GPU cost)
                     continue;
                 }
-                if (allowRedraw || preview.getRenderTarget() == null || preview.needsRender()) {
+                if (entry.isLocked() && SeedQueue.config.freezeLockedPreviews && sizeMatches && preview.hasRenderedTerrain()) {
+                    continue;
+                }
+                // Render immediately until terrain first appears; afterwards respect previewFPS (staggered per tile)
+                boolean needsInitialFrame = !sizeMatches || !preview.hasRenderedTerrain();
+                boolean allowRefinement = ((wall.frameCounter + i) % previewStride) == 0;
+                if (needsInitialFrame || allowRefinement) {
                     WorldPreview.renderOffscreen(preview, mc, deltaTracker, targetW, targetH);
                 }
             }
@@ -286,11 +297,21 @@ public final class SeedQueueWallScreen extends Screen {
             return true;
         }
         if (SeedQueue.resetAllKey != null && SeedQueue.resetAllKey.matches(event)) {
-            for (SeedQueueEntry entry : SeedQueue.getEntries()) {
+            // Match official 1.16.1 SeedQueue: only reset unlocked entries currently visible on the wall,
+            // preserving pre-generated off-wall buffer seeds so they immediately fill the wall next frame.
+            int rows = Math.max(1, SeedQueue.config.wallRows);
+            int cols = Math.max(1, SeedQueue.config.wallColumns);
+            int tileCount = rows * cols;
+            List<SeedQueueEntry> entries = SeedQueue.getEntries();
+            int limit = Math.min(tileCount, entries.size());
+            List<SeedQueueEntry> toDiscard = new ArrayList<>(limit);
+            for (int i = 0; i < limit; i++) {
+                SeedQueueEntry entry = entries.get(i);
                 if (!entry.isLocked()) {
-                    SeedQueue.discard(entry);
+                    toDiscard.add(entry);
                 }
             }
+            SeedQueue.discardAll(toDiscard);
             return true;
         }
         if (SeedQueue.playNextLockKey != null && SeedQueue.playNextLockKey.matches(event)) {

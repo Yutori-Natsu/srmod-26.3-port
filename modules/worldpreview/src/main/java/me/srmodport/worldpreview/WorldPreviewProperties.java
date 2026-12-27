@@ -101,6 +101,7 @@ public final class WorldPreviewProperties {
 
     private volatile boolean killed;
     private volatile boolean closed;
+    private volatile boolean captureChunks = true;
     private volatile int chunksReceived;
     private volatile boolean dirty = true;
     private volatile boolean hasRenderedTerrain;
@@ -257,11 +258,19 @@ public final class WorldPreviewProperties {
         return true;
     }
 
+    public boolean isCaptureChunks() {
+        return this.captureChunks;
+    }
+
+    public void setCaptureChunks(boolean captureChunks) {
+        this.captureChunks = captureChunks;
+    }
+
     /**
      * Called from the server thread when a LevelChunk reaches ready-to-send status.
      */
     public void enqueueChunk(LevelChunk chunk, LevelLightEngine lightEngine) {
-        if (this.killed || this.closed || this.chunksEnqueued >= 121) {
+        if (this.killed || this.closed || !this.captureChunks || this.chunksEnqueued >= 121) {
             return;
         }
         ChunkPos pos = chunk.getPos();
