@@ -8,4 +8,5 @@ dependencies {
 	implementation project(':modules:worldpreview')
 	implementation project(':modules:speedrunapi')
 	compileOnly project(':modules:standardsettings')
+	compileOnly "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
 }

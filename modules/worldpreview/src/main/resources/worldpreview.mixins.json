@@ -11,6 +11,7 @@
     "client.LevelLoadingScreenMixin",
     "client.LevelRendererMixin",
     "client.MinecraftMixin",
+    "client.OptionsMixin",
     "client.SkyRendererMixin",
     "server.ChunkMapMixin",
     "server.MinecraftServerMixin",

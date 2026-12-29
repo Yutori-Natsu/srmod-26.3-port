@@ -7,7 +7,9 @@ configure(subprojects.findAll { it.path.startsWith(':modules:') }) {
 	apply plugin: 'java-library'
 
 	group = rootProject.maven_group
-	version = "${rootProject.mod_version}+srmodport"
+	def modPropKey = project.name.replace('-', '_') + '_version'
+	def baseVer = rootProject.hasProperty(modPropKey) ? rootProject.property(modPropKey) : '2.0.0'
+	version = "${baseVer}${rootProject.version_suffix}"
 
 	repositories {
 		mavenCentral()
@@ -24,7 +26,6 @@ configure(subprojects.findAll { it.path.startsWith(':modules:') }) {
 	dependencies {
 		minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
 		implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
-		implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
 	}
 
 	afterEvaluate {

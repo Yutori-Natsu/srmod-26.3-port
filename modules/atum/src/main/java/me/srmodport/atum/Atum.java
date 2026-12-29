@@ -3,8 +3,6 @@ package me.srmodport.atum;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.srmodport.fastreset.FastReset;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -31,21 +29,23 @@ public final class Atum implements ClientModInitializer {
         config.load();
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("atum", "atum"));
-        resetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        resetKey = new KeyMapping(
                 "key.atum.reset",
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_F6,
                 category
-        ));
+        );
+    }
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+    public static void onClientTick(Minecraft client) {
+        if (resetKey != null) {
             while (resetKey.consumeClick()) {
                 scheduleReset();
             }
-            if (shouldReset(client)) {
-                executeReset(client);
-            }
-        });
+        }
+        if (shouldReset(client)) {
+            executeReset(client);
+        }
     }
 
     public static boolean isRunning() {

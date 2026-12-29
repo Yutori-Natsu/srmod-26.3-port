@@ -6,8 +6,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -89,35 +87,41 @@ public final class WorldPreview implements ClientModInitializer {
     public void onInitializeClient() {
         WorldPreviewHermesCompat.init();
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("worldpreview", "worldpreview"));
-        resetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        resetKey = new KeyMapping(
                 "key.world_preview.reset",
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_H,
                 category
-        ));
-        freezeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        );
+        freezeKey = new KeyMapping(
                 "key.world_preview.freeze",
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_J,
                 category
-        ));
-        cycleChunkMapKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        );
+        cycleChunkMapKey = new KeyMapping(
                 "key.world_preview.cycle_chunkmap",
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_K,
                 category
-        ));
+        );
+    }
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+    public static void onClientTick(Minecraft client) {
+        if (freezeKey != null) {
             while (freezeKey.consumeClick()) {
                 freezePreview = !freezePreview;
             }
+        }
+        if (cycleChunkMapKey != null) {
             while (cycleChunkMapKey.consumeClick()) {
                 chunkMapPos = (chunkMapPos + 1) % 4;
                 if (config != null) {
                     config.chunkMapPos = chunkMapPos;
                 }
             }
+        }
+        if (resetKey != null) {
             while (resetKey.consumeClick()) {
                 if (client.gui.screen() instanceof LevelLoadingScreen) {
                     if (config == null || config.killOnReset) {
@@ -125,7 +129,7 @@ public final class WorldPreview implements ClientModInitializer {
                     }
                 }
             }
-        });
+        }
     }
 
     public static void setExternalPropertiesConsumer(@Nullable Consumer<WorldPreviewProperties> consumer) {

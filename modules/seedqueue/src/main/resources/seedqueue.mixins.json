@@ -1,12 +1,14 @@
 {
   "required": true,
   "package": "me.srmodport.seedqueue.mixin",
+  "plugin": "me.srmodport.seedqueue.mixin.SeedQueueMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "injectors": {
     "defaultRequire": 1
   },
   "client": [
     "client.MinecraftMixin",
+    "client.OptionsMixin",
     "client.WorldOpenFlowsMixin",
     "compat.AtumMixin",
     "compat.BiomeModificationImplMixin",

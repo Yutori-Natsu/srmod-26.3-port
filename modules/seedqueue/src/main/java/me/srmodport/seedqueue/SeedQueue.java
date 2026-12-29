@@ -7,7 +7,6 @@ import me.srmodport.worldpreview.PreviewRendererPool;
 import me.srmodport.worldpreview.PreviewTargetPool;
 import me.srmodport.worldpreview.WorldPreview;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ProgressScreen;
@@ -59,27 +58,27 @@ public final class SeedQueue implements ClientModInitializer {
         HermesCompat.init();
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("seedqueue", "seedqueue"));
-        playKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        playKey = new KeyMapping(
                 "key.seedqueue.play", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category
-        ));
-        resetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        );
+        resetKey = new KeyMapping(
                 "key.seedqueue.reset", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category
-        ));
-        lockKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        );
+        lockKey = new KeyMapping(
                 "key.seedqueue.lock", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category
-        ));
-        resetAllKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        );
+        resetAllKey = new KeyMapping(
                 "key.seedqueue.reset_all", InputConstants.Type.KEYBOARD, InputConstants.KEY_R, category
-        ));
-        playNextLockKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        );
+        playNextLockKey = new KeyMapping(
                 "key.seedqueue.play_next_lock", InputConstants.Type.KEYBOARD, InputConstants.KEY_P, category
-        ));
-        benchmarkKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        );
+        benchmarkKey = new KeyMapping(
                 "key.seedqueue.benchmark", InputConstants.Type.KEYBOARD, InputConstants.KEY_B, category
-        ));
-        autoTuneKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        );
+        autoTuneKey = new KeyMapping(
                 "key.seedqueue.auto_tune", InputConstants.Type.KEYBOARD, InputConstants.KEY_T, category
-        ));
+        );
 
         // Route WorldPreviewProperties created by queued servers directly to their SeedQueueEntry
         WorldPreview.setExternalPropertiesConsumer(props -> {
@@ -102,6 +101,18 @@ public final class SeedQueue implements ClientModInitializer {
 
         // Drive Wall 3D previews cleanly during GameRenderer#extract BEFORE GUI extraction
         WorldPreview.setPreGuiRenderHook(SeedQueueWallScreen::renderPreviewsPreGui);
+    }
+
+    public static List<KeyMapping> getKeyMappings() {
+        List<KeyMapping> keys = new ArrayList<>(7);
+        if (playKey != null) keys.add(playKey);
+        if (resetKey != null) keys.add(resetKey);
+        if (lockKey != null) keys.add(lockKey);
+        if (resetAllKey != null) keys.add(resetAllKey);
+        if (playNextLockKey != null) keys.add(playNextLockKey);
+        if (benchmarkKey != null) keys.add(benchmarkKey);
+        if (autoTuneKey != null) keys.add(autoTuneKey);
+        return keys;
     }
 
     public static boolean playNextLocked() {

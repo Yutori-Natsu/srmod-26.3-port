@@ -8,7 +8,8 @@
   "client": [
     "accessor.ScreenAccessor",
     "entrypoint.MinecraftMixin",
-    "gui.OptionsScreenMixin"
+    "gui.OptionsScreenMixin",
+    "gui.TitleScreenMixin"
   ],
   "server": [
     "entrypoint.DedicatedServerMixin"

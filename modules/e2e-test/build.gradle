@@ -56,6 +56,8 @@ loom {
 }
 
 dependencies {
+	implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+
 	def srmodScope = isVanillaParity ? 'compileOnly' : 'implementation'
 	add(srmodScope, project(':modules:speedrunapi'))
 	add(srmodScope, project(':modules:standardsettings'))

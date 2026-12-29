@@ -5,6 +5,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import me.contaria.speedrunapi.config.SpeedrunConfigAPI;
 import me.contaria.speedrunapi.config.screen.SpeedrunConfigScreen;
 import me.contaria.speedrunapi.config.screen.SpeedrunModConfigsScreen;
+import me.contaria.speedrunapi.update.SRModUpdateChecker;
+import me.contaria.speedrunapi.update.SRModUpdateScreen;
 import me.contaria.standardsettings.StandardSettings;
 import me.contaria.standardsettings.options.StandardSetting;
 import me.srmodport.atum.Atum;
@@ -71,6 +73,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
 
     private enum Stage {
         WAIT_TITLE_SCREEN,
+        TEST_UPDATE_POPUP_UI,
         TEST_ALL_SPEEDRUNAPI_SCREENS,
         OBSERVE_WORLDPREVIEW_3D,
         PLAY_WORLD_1_AND_TEST_MODS,
@@ -220,6 +223,7 @@ public final class SrModE2ETestMod implements ClientModInitializer {
 
             switch (this.stage) {
                 case WAIT_TITLE_SCREEN -> this.tickWaitTitleScreen(mc);
+                case TEST_UPDATE_POPUP_UI -> this.tickTestUpdatePopup(mc);
                 case TEST_ALL_SPEEDRUNAPI_SCREENS -> this.tickSpeedrunApiScreens(mc);
                 case OBSERVE_WORLDPREVIEW_3D -> this.tickObserveWorldPreview3D(mc);
                 case PLAY_WORLD_1_AND_TEST_MODS -> this.tickPlayWorld1(mc);
@@ -294,10 +298,91 @@ public final class SrModE2ETestMod implements ClientModInitializer {
         configureStandardSetting("renderDistance", 6);
         configureStandardSetting("entityDistanceScaling", 1.0);
 
+        // Verify all Fabric-API-free KeyMappings registered cleanly in Options#keyMappings
+        Set<net.minecraft.client.KeyMapping> registeredKeys = new HashSet<>(java.util.Arrays.asList(mc.options.keyMappings));
+        if (!registeredKeys.contains(Atum.resetKey)
+                || !registeredKeys.contains(WorldPreview.resetKey)
+                || !registeredKeys.contains(WorldPreview.freezeKey)
+                || !registeredKeys.contains(WorldPreview.cycleChunkMapKey)
+                || !registeredKeys.containsAll(SeedQueue.getKeyMappings())) {
+            this.fail("Missing registered mod KeyMappings in mc.options.keyMappings after Fabric API removal!");
+            return;
+        }
+
+        // Verify persistent Releases button exists on TitleScreen
+        boolean sawReleasesBtn = false;
+        for (GuiEventListener child : mc.gui.screen().children()) {
+            if (child instanceof Button btn && btn.getMessage().getString().contains("Releases")) {
+                sawReleasesBtn = true;
+                break;
+            }
+        }
+        if (!sawReleasesBtn) {
+            this.fail("Persistent SRMod Releases button not found on TitleScreen!");
+            return;
+        }
+
         captureScreenshot(mc, "00-titlescreen-atum.png", false);
-        this.passStage("Stage 1: Boot & TitleScreen OK (Hermes state.json OK, all 6 SRMods loaded)");
-        mc.gui.setScreen(new SpeedrunModConfigsScreen(mc.gui.screen()));
-        this.advance(Stage.TEST_ALL_SPEEDRUNAPI_SCREENS);
+        this.passStage("Stage 1: Boot & TitleScreen OK (Hermes state.json OK, all 6 SRMods loaded, 11 KeyMappings registered without Fabric API)");
+        // Inject simulated update result to verify TitleScreen popup + default-checked dismiss + highlighted button
+        SRModUpdateChecker.resetStateForTest();
+        SRModUpdateChecker.setTestResult(
+                new SRModUpdateChecker.UpdateResult(
+                        "r99-e2e",
+                        SRModUpdateChecker.DEFAULT_RELEASES_URL,
+                        List.of(
+                                new SRModUpdateChecker.ModUpdate("worldpreview", "WorldPreview", "2.0.0+priv-mc26.3", "2.0.1+priv-mc26.3"),
+                                new SRModUpdateChecker.ModUpdate("seedqueue", "SeedQueue", "2.0.0+priv-mc26.3", "2.0.1+priv-mc26.3")
+                        )
+                ),
+                true
+        );
+        this.advance(Stage.TEST_UPDATE_POPUP_UI);
+    }
+
+    private void tickTestUpdatePopup(Minecraft mc) {
+        this.stageTicks++;
+        if (this.subStep == 0) {
+            if (mc.gui.screen() instanceof SRModUpdateScreen popup) {
+                if (!popup.isDontRemindChecked()) {
+                    this.fail("Update popup 'Don't remind me again' checkbox should be checked by default!");
+                    return;
+                }
+                if (this.stageTicks >= 4) {
+                    captureScreenshot(mc, "00b-update-popup.png", false);
+                    popup.onClose();
+                    this.subStep = 1;
+                    this.stageTicks = 0;
+                }
+            }
+            return;
+        }
+        if (this.subStep == 1 && this.stageTicks >= 4) {
+            if (!(mc.gui.screen() instanceof TitleScreen)) {
+                this.fail("Expected return to TitleScreen after closing SRModUpdateScreen, got " + mc.gui.screen());
+                return;
+            }
+            if (!"r99-e2e".equals(SRModUpdateChecker.getDismissedRelease()) || SRModUpdateChecker.shouldShowPopup()) {
+                this.fail("Update popup failed to persist dismissedRelease='r99-e2e' or attempted to re-popup!");
+                return;
+            }
+            boolean sawHighlightedBtn = false;
+            for (GuiEventListener child : mc.gui.screen().children()) {
+                if (child instanceof Button btn && btn.getMessage().getString().contains("2")) {
+                    sawHighlightedBtn = true;
+                    break;
+                }
+            }
+            if (!sawHighlightedBtn) {
+                this.fail("Expected TitleScreen Releases button to highlight with '(2)' after update detected!");
+                return;
+            }
+            captureScreenshot(mc, "00c-titlescreen-update-btn.png", false);
+            SRModUpdateChecker.resetStateForTest();
+            this.passStage("Stage 1A: Update Popup & Persistent TitleScreen Button OK (default-checked dismiss persisted, zero re-popup)");
+            mc.gui.setScreen(new SpeedrunModConfigsScreen(mc.gui.screen()));
+            this.advance(Stage.TEST_ALL_SPEEDRUNAPI_SCREENS);
+        }
     }
 
     @SuppressWarnings("unchecked")

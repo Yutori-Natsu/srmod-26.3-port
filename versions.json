@@ -1,0 +1,12 @@
+{
+  "release": "r15",
+  "releaseUrl": "https://github.com/Yutori-Natsu/srmod-26.3-port/releases/latest",
+  "mods": {
+    "speedrunapi": "2.0.0+priv-mc26.3",
+    "standardsettings": "2.0.0+priv-mc26.3",
+    "atum": "2.0.0+priv-mc26.3",
+    "fast_reset": "2.0.0+priv-mc26.3",
+    "worldpreview": "2.0.0+priv-mc26.3",
+    "seedqueue": "2.0.0+priv-mc26.3"
+  }
+}

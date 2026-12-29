@@ -1,0 +1,18 @@
+{
+  "speedrunapi.gui.config.button": "模组设置",
+  "speedrunapi.gui.config.title": "Speedrun API - 模组设置",
+  "speedrunapi.gui.config.noConfigs": "§7这里没有可配置的模组 :(",
+  "speedrunapi.gui.config.unavailable": "该配置当前不可用！",
+  "speedrunapi.gui.config.search": "搜索选项",
+  "speedrunapi.gui.toast.error.title": "SpeedrunAPI 错误！",
+  "speedrunapi.gui.toast.error.description.load": "加载 %2$s 配置时遇到 %1$s，请查看日志了解详情。",
+  "speedrunapi.gui.toast.error.description.save": "保存 %2$s 配置时遇到 %1$s，请查看日志了解详情。",
+  "speedrunapi.update.button": "SRMod Releases",
+  "speedrunapi.update.button.available": "★ 有更新 (%s)",
+  "speedrunapi.update.button.tooltip": "打开 SRMod Port 的 GitHub Releases 页面",
+  "speedrunapi.update.title": "SRMod Port 有新版本 (%s)",
+  "speedrunapi.update.subtitle": "以下已安装的 Mod 有可用更新：",
+  "speedrunapi.update.dont_remind": "该版本不再提醒",
+  "speedrunapi.update.open_releases": "打开 Releases",
+  "speedrunapi.update.close": "关闭"
+}

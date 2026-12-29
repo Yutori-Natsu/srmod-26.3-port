@@ -1,6 +1,7 @@
 package me.contaria.speedrunapi;
 
 import me.contaria.speedrunapi.config.SpeedrunConfigAPI;
+import me.contaria.speedrunapi.update.SRModUpdateChecker;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -20,5 +21,6 @@ public class SpeedrunAPI implements PreLaunchEntrypoint, ModInitializer {
     @Override
     public void onInitialize() {
         SpeedrunConfigAPI.onInitialize();
+        SRModUpdateChecker.startAsyncCheck();
     }
 }

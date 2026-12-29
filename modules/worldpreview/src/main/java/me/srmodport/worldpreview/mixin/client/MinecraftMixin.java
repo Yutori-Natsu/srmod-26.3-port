@@ -34,6 +34,11 @@ public abstract class MinecraftMixin implements WorldPreviewClient {
         }
     }
 
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void worldpreview$onEndClientTick(CallbackInfo ci) {
+        WorldPreview.onClientTick((Minecraft) (Object) this);
+    }
+
     @Inject(method = "doWorldLoad", at = @At("HEAD"))
     private void worldpreview$enterDoWorldLoad(CallbackInfo ci) {
         if (((Minecraft) (Object) this).isSameThread()) {
